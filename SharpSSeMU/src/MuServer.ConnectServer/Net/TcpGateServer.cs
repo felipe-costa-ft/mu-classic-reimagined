@@ -47,7 +47,7 @@ public sealed class TcpGateServer
     public void Start(CancellationToken ct)
     {
         _listener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-        _listener.Bind(new IPEndPoint(IPAddress.Any, _port));
+        _listener.Bind(new IPEndPoint(Environment.GetEnvironmentVariable("MU_LOCAL_ONLY") == "1" ? IPAddress.Parse("127.0.0.2") : IPAddress.Any, _port));
         _listener.Listen(5);
 
         Log.Add(LogColor.Black, "[SocketTCP] Server started at port [{0}]", _port);

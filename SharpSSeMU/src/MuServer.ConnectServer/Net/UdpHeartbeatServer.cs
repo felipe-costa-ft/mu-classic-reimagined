@@ -23,7 +23,7 @@ public sealed class UdpHeartbeatServer
     public void Start(CancellationToken ct)
     {
         var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-        socket.Bind(new IPEndPoint(IPAddress.Any, _port));
+        socket.Bind(new IPEndPoint(Environment.GetEnvironmentVariable("MU_LOCAL_ONLY") == "1" ? IPAddress.Parse("127.0.0.1") : IPAddress.Any, _port));
 
         Log.Add(LogColor.Black, "[SocketUDP] Server started at port [{0}]", _port);
 
