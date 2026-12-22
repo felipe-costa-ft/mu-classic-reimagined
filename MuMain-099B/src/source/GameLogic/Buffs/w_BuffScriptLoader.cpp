@@ -3,6 +3,8 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "../../../ThirdParty/json.hpp"
+#include <fstream>
 #include "Core/Utilities/ReadScript.h"
 #include "UI/Legacy/UIManager.h"
 #include "GameLogic/Items/ItemAddOptioninfo.h"
@@ -38,8 +40,8 @@ namespace
 BuffInfo::BuffInfo() : s_ItemType(255), s_ItemIndex(255), s_BuffIndex(0),
 s_BuffEffectType(0), s_BuffClassType(0), s_NoticeType(0), s_ClearType(0)
 {
-    memset(&s_BuffName, 0, sizeof(char) * MAX_BUFF_NAME_LENGTH);
-    memset(&s_BuffDescript, 0, sizeof(char) * MAX_DESCRIPT_LENGTH);
+    memset(&s_BuffName, 0, sizeof(s_BuffName));
+    memset(&s_BuffDescript, 0, sizeof(s_BuffDescript));
 }
 
 BuffInfo::~BuffInfo()
@@ -66,10 +68,63 @@ BuffScriptLoader::~BuffScriptLoader()
 {
 }
 
+bool BuffScriptLoader::LoadJson()
+{
+    std::ifstream input("Data/Buffs/Buffs.json");
+    if (!input) return false;
+    const char* language = g_strSelectedML == L"Por" ? "pt" : g_strSelectedML == L"Spn" ? "es" : "en";
+    BuffInfoMap entries;
+    try
+    {
+        const auto data = nlohmann::json::parse(input);
+        if (data.at("formatVersion") != 1 || !data.at("buffs").is_array()) return false;
+        for (const auto& row : data.at("buffs"))
+        {
+            const int id = row.at("number").get<int>();
+            const int group = row.at("group").get<int>();
+            if (id <= 0 || id >= eBuff_Count || group < 0 || group > 255) return false;
+            BuffInfo info;
+            info.s_BuffIndex = static_cast<short>(id);
+            info.s_BuffEffectType = static_cast<BYTE>(group);
+            const auto kind = row.at("kind").get<std::string>();
+            if (kind != "buff" && kind != "debuff") return false;
+            info.s_BuffClassType = kind == "buff" ? eBuffClass_Buff : eBuffClass_DeBuff;
+            if (row.contains("item"))
+            {
+                int type = row.at("item").at("group").get<int>();
+                int number = row.at("item").at("number").get<int>();
+                if (type < 0 || type >= 16 || number < 0 || number > 255) return false;
+                info.s_ItemType = static_cast<BYTE>(type);
+                info.s_ItemIndex = static_cast<BYTE>(number);
+            }
+            const auto& names = row.at("displayName");
+            auto name = names.value(language, names.value("en", std::string{}));
+            CMultiLanguage::ConvertFromUtf8(info.s_BuffName, name.c_str(), MAX_BUFF_NAME_LENGTH);
+            if (row.contains("description"))
+            {
+                const auto& texts = row.at("description");
+                auto text = texts.value(language, texts.value("en", std::string{}));
+                CMultiLanguage::ConvertFromUtf8(info.s_BuffDescript, text.c_str(), MAX_DESCRIPT_LENGTH);
+                CutTokenString(info.s_BuffDescript, info.s_BuffDescriptlist);
+            }
+            if (!entries.emplace(static_cast<eBuffState>(id), info).second) return false;
+        }
+    }
+    catch (const nlohmann::json::exception&)
+    {
+        return false;
+    }
+    if (entries.empty()) return false;
+    m_Info.swap(entries);
+    g_ErrorReport.Write(L"Loaded %d effects from Data/Buffs/Buffs.json.\r\n", static_cast<int>(m_Info.size()));
+    return true;
+}
+
 bool BuffScriptLoader::Load(const std::wstring& pchFileName)
 {
     FILE* fp = _wfopen(pchFileName.c_str(), L"rb");
 
+    if (!fp && errno == ENOENT && LoadJson()) return true;
     if (fp != NULL)
     {
         DWORD structsize = sizeof(_BUFFINFO);

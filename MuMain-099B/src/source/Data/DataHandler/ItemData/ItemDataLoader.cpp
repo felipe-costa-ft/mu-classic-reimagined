@@ -1,6 +1,8 @@
 #include "stdafx.h"
 
 #include "ItemDataLoader.h"
+#include "Protocol099B/ItemInfo099B.h"
+#include <type_traits>
 #include "Data/DataHandler/DataFileIO.h"
 #include "Data/GameData/ItemData/ItemStructs.h"
 #include "Core/Globals/_struct.h"
@@ -18,9 +20,35 @@
 // External references
 extern ITEM_ATTRIBUTE* ItemAttribute;
 
+namespace
+{
+    // Original 0.99B client layout. Only the first five classes existed.
+    struct ClassicItem
+    {
+        char Name[30];
+        BYTE TwoHand, Level, m_byItemSlot, m_wSkillIndex, Width, Height;
+        BYTE DamageMin, DamageMax, SuccessfulBlocking, Defense, MagicDefense;
+        BYTE WeaponSpeed, WalkSpeed, Durability, MagicDur, MagicPower;
+        WORD RequireStrength, RequireDexterity, RequireEnergy, RequireCharisma;
+        BYTE RequireLevel, Value;
+        int iZen;
+        BYTE AttType, RequireClass[5], Resistance[8];
+        static constexpr WORD RequireVitality = 0;
+    };
+    static_assert(sizeof(ClassicItem) == 76 && offsetof(ClassicItem, iZen) == 56);
+    constexpr int ClassicCount = Mu099B::ItemSectionCount * Mu099B::ItemsPerGroup;
+    static_assert(MAX_ITEM == Mu099B::ItemSectionCount * Mu099B::ClientItemsPerGroup);
+}
+
 bool ItemDataLoader::Load(wchar_t* fileName)
 {
     FILE* fp = _wfopen(fileName, L"rb");
+    if (!fp && errno == ENOENT &&
+        _wcsicmp(fileName, L"Data\\Local\\Eng\\Item_Eng.bmd") == 0 &&
+        GetFileAttributesW(L"Data/Classic099/Item_Eng.bmd") != INVALID_FILE_ATTRIBUTES)
+    {
+        fp = _wfopen(L"Data/Classic099/Item_Eng.bmd", L"rb");
+    }
     if (fp == NULL)
     {
         std::wstringstream ss;
@@ -49,7 +77,12 @@ bool ItemDataLoader::Load(wchar_t* fileName)
     }
 #endif
 
-    if (isLegacyFormat)
+    if (fileSize == sizeof(ClassicItem) * ClassicCount + sizeof(DWORD))
+    {
+        success = LoadFormat<ClassicItem>(fp, L"0.99B");
+        if (success) g_ErrorReport.Write(L"Loaded classic item table (512 slots).\r\n");
+    }
+    else if (isLegacyFormat)
     {
         success = LoadLegacyFormat(fp, fileSize);
     }
@@ -90,7 +123,8 @@ bool ItemDataLoader::LoadFormat(FILE* fp, const wchar_t* formatName)
     // Configure I/O
     DataFileIO::IOConfig config;
     config.itemSize = Size;
-    config.itemCount = MAX_ITEM;
+    constexpr bool classic = std::is_same_v<TFileFormat, ClassicItem>;
+    config.itemCount = classic ? ClassicCount : MAX_ITEM;
     config.checksumKey = 0xE2F1;
     config.decryptRecord = [](BYTE* data, int size) { BuxConvert(data, size); };
 
@@ -119,11 +153,15 @@ bool ItemDataLoader::LoadFormat(FILE* fp, const wchar_t* formatName)
 
     // Copy items
     BYTE* pSeek = buffer.get();
-    for (int i = 0; i < MAX_ITEM; i++)
+    if constexpr (classic)
+        std::fill_n(ItemAttribute, MAX_ITEM, ITEM_ATTRIBUTE{});
+    for (int i = 0; i < config.itemCount; i++)
     {
         TFileFormat source;
         memcpy(&source, pSeek, sizeof(source));
-        CopyItemAttributeFromSource(ItemAttribute[i], source);
+        if constexpr (classic) source.Name[sizeof(source.Name) - 1] = 0;
+        const auto index = classic ? Mu099B::ToClientItemIndex(static_cast<uint16_t>(i)) : i;
+        CopyItemAttributeFromSource(ItemAttribute[index], source);
         pSeek += Size;
     }
 

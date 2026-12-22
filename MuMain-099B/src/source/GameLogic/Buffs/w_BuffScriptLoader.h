@@ -44,6 +44,7 @@ public:
     virtual ~BuffScriptLoader();
 
 private:
+    bool LoadJson();
     bool Load(const std::wstring& pchFileName);
 
 public:

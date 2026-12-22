@@ -415,7 +415,7 @@ bool CGlobalBitmap::LoadImage(GLuint uiBitmapIndex, const std::wstring& filename
             }
             else
             {
-                g_ErrorReport.Write(L"File not found %ls (%d)->%ls\r\n", pBitmap->FileName, uiBitmapIndex, filename.c_str());
+                // Reusing a slot is normal. Report only actual loader failures below.
                 UnloadImage(uiBitmapIndex, true);
             }
         }
@@ -424,12 +424,14 @@ bool CGlobalBitmap::LoadImage(GLuint uiBitmapIndex, const std::wstring& filename
     std::wstring ext;
     SplitExt(filename, ext, false);
 
+    bool loaded = false;
     if (0 == _wcsicmp(ext.c_str(), L"jpg"))
-        return OpenJpegTurbo(uiBitmapIndex, filename, uiFilter, uiWrapMode);
+        loaded = OpenJpegTurbo(uiBitmapIndex, filename, uiFilter, uiWrapMode);
     else if (0 == _wcsicmp(ext.c_str(), L"tga"))
-        return OpenTga(uiBitmapIndex, filename, uiFilter, uiWrapMode);
+        loaded = OpenTga(uiBitmapIndex, filename, uiFilter, uiWrapMode);
 
-    return false;
+    if (!loaded) g_ErrorReport.Write(L"Texture load failed: %ls (%d)\r\n", filename.c_str(), uiBitmapIndex);
+    return loaded;
 }
 void CGlobalBitmap::UnloadImage(GLuint uiBitmapIndex, bool bForce)
 {

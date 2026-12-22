@@ -74,10 +74,19 @@ The **version pair matters**: `SDL release-3.4.x` + `SDL_mixer release-3.2.x`. S
 `SDL_ALIGNED(16)`, which only exists from SDL 3.4; SDL 3.2.x fails to compile
 `SDL_mixer_spatialization.c`. The script pins the right pair.
 
-### 2. Provide the client `Data/` folder
+### 2. Provide the compatible client data and runtime DLLs
 
-Copy a MU client `Data/` folder into `MuMain-099B/src/bin/Data/` (it is git-ignored).
-The build copies it, together with `fonts/` and `config.ini`, next to the executable.
+For the state tested by this project, download `MuMain-data-1dca1ec64c46e125.tar.gz` and its
+SHA-256 file from the [matching upstream data release](https://github.com/Mutizens/MuMain/releases/tag/data-1dca1ec64c46e125).
+Verify the archive hash, then extract it into `MuMain-099B/src/bin/` so `Data/` and `fonts/` sit
+there. Do not replace this package with the original 0.99B `Data/` folder; the fork cannot boot from
+that folder as-is. For the classic 0.99B interface assets, use the repository's separate installer
+after building; see [SETUP](SETUP.md#5-instalar-as-restaurações-clássicas).
+
+Windows x86 builds also need `glew32.dll`, `ogg.dll` and `vorbisfile.dll` in `MuMain-099B/src/bin/`.
+Use GLEW 2.2.0 Win32 for `glew32.dll`; the Ogg/Vorbis DLLs can come from the authorized local client
+if present. These are runtime DLLs, not files in the Data archive. The CMake post-build step copies
+them next to `Main.exe`.
 
 ### 3. Configure and build
 
@@ -104,7 +113,7 @@ out\build\windows-x86\src\Debug\Main.exe
 ```
 
 Target server: `config.ini` next to the executable (`ServerIP`, `ServerPort=44405`) or
-`Main.exe connect /u127.0.0.1 /p44405`.
+`Main.exe connect /u127.0.0.2 /p44405` for the local setup in [SETUP.md](SETUP.md).
 
 ## Tests
 

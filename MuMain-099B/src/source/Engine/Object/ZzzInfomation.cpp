@@ -1,4 +1,4 @@
-﻿///////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
@@ -177,7 +177,10 @@ void OpenGateScript(const wchar_t* FileName)
 
 void OpenMonsterSkillScript(const wchar_t* FileName)
 {
-    memset(MonsterSkill, -1, sizeof(Script_Skill));
+    // The 099B data set has no monster animation overrides. An unmatched
+    // skill uses the existing MONSTER01_ATTACK1 fallback in ZzzCharacter.
+    for (int i = 0; i < MODEL_MONSTER_END; ++i)
+        std::fill_n(MonsterSkill[i].Skill_Num, MAX_MONSTERSKILL_NUM, -1);
 
     FILE* fp = _wfopen(FileName, L"rb");
     if (fp != NULL)
@@ -194,6 +197,7 @@ void OpenMonsterSkillScript(const wchar_t* FileName)
             int Seek = 0;
             memcpy(&dummy, Buffer + Seek, sizeof(int));
             Seek += sizeof(int);
+            if (dummy < 0 || dummy >= MODEL_MONSTER_END) continue;
             memcpy(MonsterSkill[dummy].Skill_Num, Buffer + Seek, sizeof(int) * MAX_MONSTERSKILL_NUM);
             Seek += (sizeof(int) * MAX_MONSTERSKILL_NUM);
             memcpy(&MonsterSkill[dummy].Slot, Buffer + Seek, sizeof(int));
@@ -203,11 +207,7 @@ void OpenMonsterSkillScript(const wchar_t* FileName)
     }
     else
     {
-        wchar_t Text[256];
-        mu_swprintf(Text, L"%ls - File not exist.", FileName);
-        g_ErrorReport.Write(Text);
-        MessageBox(g_hWnd, Text, NULL, MB_OK);
-        SendMessage(g_hWnd, WM_DESTROY, 0, 0);
+        g_ErrorReport.Write(L"Optional %ls unavailable. Using default monster attack animations.\r\n", FileName);
     }
 }
 
@@ -2370,6 +2370,7 @@ void OpenMonsterScript(wchar_t* FileName)
         SMDToken token = GetToken();
         if (token == END) break;
         if (token == NAME && strcmp("end", TokenString) == 0) break;
+        if (EditMonsterNumber >= MAX_MONSTER) break;
         MONSTER_SCRIPT* m = &MonsterScript[EditMonsterNumber++];
         m->Type = static_cast<int>(TokenNumber);
         token = GetToken();

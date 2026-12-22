@@ -2,12 +2,13 @@
 
 **Classic Reimagined (PT-BR)** · [Visão](docs/PROJECT_VISION.md) · [Fase 0 do cliente](docs/CLIENT_PHASE_0.md) · [Ambiente local](docs/SETUP.md) · [Guia para agentes](AGENTS.md)
 
-### [Instalar a HUD, o login e a seleção de personagens clássicos](docs/CLIENT_PHASE_0.md#instalador-dos-recursos-099b)
+### [Setup completo: servidor, PostgreSQL e cliente C++](docs/SETUP.md)
 
-Com o jogo fechado, execute no PowerShell na raiz do projeto. Ajuste os caminhos para o cliente 0.99B original e a pasta do executável compilado com o pacote Data compatível. Os dois pacotes de dados são locais.
+O guia cobre um clone limpo no Windows, os pacotes de dados externos, a compilação e a instalação das restaurações clássicas. Para aplicar os recursos em um cliente já compilado, com o jogo fechado, use `-IncludeRuntime`:
 
 ```powershell
-.\scripts\install-classic-assets.ps1 -Source .\MuClient -Target .\MuMain-099B\out\build\windows-x86\src\Debug
+$installer = Join-Path $PWD 'scripts/install-classic-assets.ps1'
+& $installer -Source '.\MuClient' -Target '.\MuMain-099B\out\build\windows-x86\src\Debug' -IncludeRuntime
 ```
 
 🌐 **English** · [Español](README.es.md)
@@ -26,8 +27,9 @@ understand and extend every piece of it.
 > `Main.dll`): it is what the server is ported and tested against, and it runs better. It is not
 > distributed here (see [NOTICE.md](NOTICE.md)); point the one you have at your server with
 > [`SharpSSeMU/tools/client/configure_client.py`](SharpSSeMU/tools/client/). **MuMain-099B** is an
-> **experimental** open-source alternative: its protocol layer is complete, but it still looks and plays
-> like Season 6.
+> **experimental** open-source alternative. It speaks the 0.99B protocol; its classic login, character
+> selection and parts of the HUD are restored, while other screens and world content still come from
+> the later MuMain client base.
 
 > **Status: work in progress, playable.** You can log in, create a character, walk the world,
 > fight monsters with the real damage formulas, level up, use items, jewels, shops, the Chaos
@@ -83,13 +85,16 @@ custom dialect. The client's packet structs are *generated* from the original em
 (`MuMain-099B/tools/protogen`), never transcribed by hand, and every struct carries
 `static_assert` size/offset checks. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-## Quick start (Windows, ~10 minutes)
+## Server quick start (Windows)
 
-Full instructions: **[`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md)**. In short:
+For the full reproducible setup, including the C++ client and classic assets, follow
+**[`docs/SETUP.md`](docs/SETUP.md)**. The short server path below assumes the required MU server data,
+tools and a fresh local PostgreSQL installation are already available. The classic game assets and
+the SSeMU package are not distributed in this repository (see [NOTICE.md](NOTICE.md)).
 
 ```powershell
 # 0. Prerequisites: .NET 10 SDK, PostgreSQL 16, Python 3.10+, and the original game package
-#    (MuClient/ and MuServer99B/) placed next to SharpSSeMU/ -- see docs/GETTING_STARTED.md
+#    (MuClient/ and MuServer99B/) placed next to SharpSSeMU/ -- see docs/SETUP.md
 
 # 1. Database
 psql -U postgres -c "CREATE USER muserver WITH PASSWORD 'muserver';"
@@ -103,6 +108,7 @@ dotnet build SharpSSeMU/SharpSSeMU.sln
 python SharpSSeMU/deploy_configs.py
 
 # 3. Start ConnectServer, JoinServer, DataServer and GameServer
+$env:MU_LOCAL_ONLY = '1'
 SharpSSeMU\start_servers.bat
 
 # 4. (optional) admin panel -> http://localhost:5281
@@ -143,6 +149,7 @@ The experimental MuMain-099B client is built as described in [`docs/BUILDING.md`
 | Document | Contents |
 |---|---|
 | [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) | Prerequisites, bringing your own game files, database, configuring and running everything, connecting a client, troubleshooting |
+| [`docs/SETUP.md`](docs/SETUP.md) | Reproducible Windows setup for PostgreSQL, all four servers, the C++ client, compatible data and classic restorations |
 | [`docs/BUILDING.md`](docs/BUILDING.md) | Building the server and the client, running the test suites |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Components, ports, data flow, protocol/crypto layers, how the port is verified |
 | [`docs/STATUS.md`](docs/STATUS.md) | What works, what is partial, what is missing, roadmap, known limitations |
@@ -157,8 +164,8 @@ Spanish versions of the main guides live in [`docs/es/`](docs/es/).
 
 Contributions are welcome — especially the missing server systems in
 [`docs/STATUS.md`](docs/STATUS.md) and testing reports with the original client. On the experimental
-client, the user interface is where help is most needed (the protocol speaks 0.99B but the interface
-still looks like Season 6; see the client's `docs/ui-099b.md`). Please read
+client, the user interface is where help is most needed (the protocol speaks 0.99B; some screens are
+restored while others still use the later MuMain client base; see the client's `docs/ui-099b.md`). Please read
 [`CONTRIBUTING.md`](CONTRIBUTING.md) first.
 
 ## Legal

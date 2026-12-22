@@ -1,9 +1,12 @@
 # Getting started
 
+> For the complete Windows setup including the experimental C++ client and classic screen restorations, follow [SETUP.md](SETUP.md). This guide documents the server and original-client path.
+
 🌐 **English** · [Español](es/GETTING_STARTED.md)
 
 This guide takes you from a fresh checkout to a character walking around Lorencia on your own
-machine. Everything runs on `127.0.0.1`, so no firewall or router configuration is needed.
+machine. For isolated local binds, start the servers with `MU_LOCAL_ONLY=1`; the original client uses
+`127.0.0.2` because it rejects `127.0.0.1`. The complete setup is in [SETUP.md](SETUP.md).
 
 - [1. Prerequisites](#1-prerequisites)
 - [2. Bring your own game files](#2-bring-your-own-game-files)
@@ -51,7 +54,7 @@ All three folders are git-ignored. Which ones you need depends on what you want 
 |---|---|
 | run the server | `MuServer99B/Data` (+ `MuServer99B/GameServer/DATA`) |
 | play (recommended: the original client) | `MuClient/` |
-| play with the experimental ported client | a client `Data/` folder in `MuMain-099B/src/bin/Data` (see [BUILDING](BUILDING.md#client)) |
+| build and play with the experimental C++ client | the compatible `MuMain-data-1dca1ec64c46e125` release, runtime DLLs and the client build (see [SETUP](SETUP.md) and [BUILDING](BUILDING.md#client)) |
 | run the end-to-end tests | `MuClient/Data/Enc1.dat` + `MuServer99B/Data` |
 | audit the port against the original C++ | `Source/` |
 
@@ -173,16 +176,16 @@ with `test` / `test`. Step-by-step walkthrough for this route:
 > below has no such check. The ConnectServer also closes every connection after `MaxConnectionIdle` seconds (60 by
 > default, like the original), so pick the server within a minute of reaching the server list.
 
-**Ported client — experimental** (this repo's `MuMain-099B`; protocol complete, Season 6 look): build it ([BUILDING](BUILDING.md#client)), then run
+**Ported client — experimental** (this repo's `MuMain-099B`; it speaks the 0.99B protocol and has classic login, character selection and some HUD restorations): build it ([BUILDING](BUILDING.md#client)), then run
 `Main.exe`. Its `config.ini` (next to the executable) holds the target:
 
 ```ini
 [CONNECTION SETTINGS]
-ServerIP=127.0.0.1
+ServerIP=127.0.0.2
 ServerPort=44405
 ```
 
-Command-line override: `Main.exe connect /u127.0.0.1 /p44405`.
+Command-line override: `Main.exe connect /u127.0.0.2 /p44405`.
 
 First run: create a character, select it and enter the world. See
 [Known limitations](STATUS.md#known-limitations) for what is not implemented yet.
