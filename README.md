@@ -2,7 +2,7 @@
 
 **Classic Reimagined (PT-BR)** · [Visão](docs/PROJECT_VISION.md) · [Fase 0 do cliente](docs/CLIENT_PHASE_0.md) · [Ambiente local](docs/SETUP.md) · [Guia para agentes](AGENTS.md)
 
-### [Instalar a HUD e o login clássicos](docs/CLIENT_PHASE_0.md#instalador-dos-recursos-099b)
+### [Instalar a HUD, o login e a seleção de personagens clássicos](docs/CLIENT_PHASE_0.md#instalador-dos-recursos-099b)
 
 Com o jogo fechado, execute no PowerShell na raiz do projeto. Ajuste os caminhos para o cliente 0.99B original e a pasta do executável compilado com o pacote Data compatível. Os dois pacotes de dados são locais.
 

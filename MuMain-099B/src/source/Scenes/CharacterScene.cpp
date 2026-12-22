@@ -37,6 +37,112 @@
 #include "Camera/FrustumRenderer.h"
 #endif
 
+#include <filesystem>
+#include <cmath>
+#include "ClassicSelection.h"
+
+namespace ClassicSelection
+{
+    static bool active = false;
+
+    void Release()
+    {
+        if (!active) return;
+        for (int id = ForestLeft; id < End; ++id) DeleteBitmap(id);
+        active = false;
+    }
+
+    static void Load()
+    {
+        Release();
+        constexpr const wchar_t* files[] = {
+            L"Back1.ozj",
+            L"Back2.ozj",
+            L"back3.OZJ",
+            L"back4.OZJ",
+            L"bkmoon.OZJ",
+            L"cloud.OZJ",
+            L"main_earth.OZJ",
+            L"grass2.OZT",
+            L"Interface01.ozt",
+            L"Interface02.ozt",
+            L"Interface03.ozt",
+            L"Interface04.ozt",
+            L"New_Character201.OZT",
+            L"New_Character202.OZJ",
+            L"Ok01.OZT",
+            L"Ok02.OZJ",
+            L"Delete01.OZT",
+            L"Delete02.OZJ",
+        };
+        static_assert(sizeof(files) / sizeof(*files) == End - ForestLeft);
+        const std::filesystem::path folder(L"Data/ClassicSelection");
+        std::error_code ec;
+        for (const auto* file : files)
+            if (!std::filesystem::is_regular_file(folder / file, ec)) return;
+
+        int id = ForestLeft;
+        for (const auto* file : files)
+        {
+            auto path = std::filesystem::path(L"ClassicSelection") / file;
+            path.replace_extension(id >= Grass && id != NewGlow && id != OkGlow && id != DeleteGlow ? L".tga" : L".jpg");
+            if (!LoadBitmap(path.wstring().c_str(), id, GL_LINEAR, GL_CLAMP_TO_EDGE))
+            {
+                while (id > ForestLeft) DeleteBitmap(--id);
+                return;
+            }
+            ++id;
+        }
+        active = true;
+    }
+
+    bool Enabled() { return active; }
+
+    static void DrawGrass(int first, int last)
+    {
+        EnableAlphaTest();
+        constexpr int columns = 26;
+        for (int row = first; row < last; ++row)
+        {
+            const float shade = 0.52f + 0.035f * row;
+            glColor3f(shade, shade, shade);
+            for (int col = -2; col < columns; ++col)
+            {
+                const unsigned seed = (row * 71 + (col + 2) * 139) * 2654435761u;
+                const float x = col * (640.f / columns) + (seed % 19);
+                const float y = 274.f + row * 22.f + ((seed >> 8) % 21) + 0.055f * x;
+                const float size = 61.f + 3.f * row + ((seed >> 16) % 18);
+                const bool flip = (seed & 1024) != 0;
+                RenderBitmap(Grass, x, y, size, size, flip ? 1.f : 0.f, 0.f, flip ? -1.f : 1.f, 1.f);
+            }
+        }
+        glColor3f(1.f, 1.f, 1.f);
+    }
+
+    static void DrawBackdrop()
+    {
+        BeginBitmap();
+        DisableAlphaBlend();
+        glColor3f(1.f, 1.f, 1.f);
+        RenderBitmap(ForestLeft, 0, 0, 320, 320);
+        RenderBitmap(ForestRight, 320, 0, 320, 320);
+        RenderBitmap(FloorLeft, 0, 320, 320, 80);
+        RenderBitmap(FloorRight, 320, 320, 320, 80);
+        EnableAlphaBlend();
+        RenderBitmap(Moon, 291, 86, 56, 45, 0, 0, 45.f / 64, 36.f / 64);
+        const float drift = 15.f * std::sin(float(WorldTime * 0.00025));
+        RenderBitmap(Mist, 120 + drift, 180, 400, 154, 0, 0, 1, 123.f / 128);
+        DisableAlphaBlend();
+        glColor3f(0.58f, 0.58f, 0.58f);
+        RenderBitmap(Earth, 0, 338, 640, 160);
+        DrawGrass(0, 5);
+        EndBitmap();
+        DisableAlphaBlend();
+        EnableDepthTest();
+        EnableDepthMask();
+    }
+}
+
 // External declarations
 extern EGameScene SceneFlag;
 extern int ErrorMessage;
@@ -94,6 +200,7 @@ void CreateCharacterScene()
 
     gMapManager.LoadWorld(gMapManager.WorldActive);
     OpenCharacterSceneData();
+    ClassicSelection::Load();
 
     CreateCharacterPointer(&CharacterView, MODEL_FACE + 1, 0, 0);
     CharacterView.Class = CLASS_KNIGHT;
@@ -297,8 +404,13 @@ static void RenderCharacterScene3D()
     // DXP-16 increment 1: terrain has a real D3D11 path now -- call unconditionally.
     // DXP-16 increment 2: RenderObjects() (BMD static world meshes) joins it.
     // DXP-16 increment 3: RenderCharactersClient()/RenderMount() join it too (see LoginScene.cpp's
-    RenderTerrain(false);
-    RenderObjects();
+    if (ClassicSelection::Enabled())
+        ClassicSelection::DrawBackdrop();
+    else
+    {
+        RenderTerrain(false);
+        RenderObjects();
+    }
     RenderCharactersClient();
     RenderMount();
 
@@ -309,8 +421,11 @@ static void RenderCharacterScene3D()
     RenderJoints();
     RenderEffects();
     ThePetProcess().RenderPets();
-    RenderBoids();
-    RenderObjects_AfterCharacter();
+    if (!ClassicSelection::Enabled())
+    {
+        RenderBoids();
+        RenderObjects_AfterCharacter();
+    }
     CheckSprites();
 }
 
@@ -362,6 +477,7 @@ static void RenderCharacterSceneUI()
     EndSprite();
 
     BeginBitmap();
+    if (ClassicSelection::Enabled()) ClassicSelection::DrawGrass(5, 10);
     RenderInfomation();
 
 #ifdef ENABLE_EDIT
@@ -396,13 +512,16 @@ bool NewRenderCharacterScene(HDC hDC)
         return false;
     }
 
-    FogEnable = true;
+    FogEnable = !ClassicSelection::Enabled();
 
     int width, height;
     SetupCharacterSceneViewport(width, height);
     ApplySelectedCharacterLighting();
     RenderCharacterScene3D();
-    RenderSelectedCharacterEffects();
+    if (!ClassicSelection::Enabled())
+        RenderSelectedCharacterEffects();
+    else if (SelectedHero >= 0 && SelectedHero < MAX_CHARACTERS_PER_ACCOUNT && CharactersClient[SelectedHero].Object.Live)
+        g_csMapServer.SetHeroID(CharactersClient[SelectedHero].ID);
 
 #ifdef _EDITOR
     if (CameraManager::Instance().GetCurrentMode() == CameraMode::FreeFly)

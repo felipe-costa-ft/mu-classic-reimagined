@@ -1200,7 +1200,7 @@ void MainScene(HDC hDC)
             // the overlay exists to investigate -- an observer effect big enough to mislead. Keep
             // the Reset/Advance calls inside this scope; see the comment below for the ordering.
             FRAME_PROFILE(Overlay);
-            if (SceneFlag != LOG_IN_SCENE)
+            if (SceneFlag != LOG_IN_SCENE && SceneFlag != CHARACTER_SCENE)
                 RenderDebugInfo();
             RenderGLStats();
             RenderFpsCounter();

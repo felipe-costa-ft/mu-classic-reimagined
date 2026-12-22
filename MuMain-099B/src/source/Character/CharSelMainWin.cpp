@@ -21,6 +21,8 @@
 #include <utility>
 
 #include "Scenes/SceneCommon.h"
+#include "Scenes/ClassicSelection.h"
+#include "Render/Core/RenderConfig.h"
 
 namespace
 {
@@ -136,10 +138,83 @@ void CCharSelMainWin::PreRelease()
         m_asprBack[i].Release();
 }
 
+namespace
+{
+    struct Plate
+    {
+        int button, texture, x, y, width, height;
+        // Offset of the illuminated insert inside the original panel texture.
+        int insetX, insetY, hitWidth, hitHeight;
+        int HitX() const { return x + insetX; }
+        int HitY() const { return y + insetY; }
+    };
+
+    constexpr Plate plates[] = {
+        {CSMW_BTN_CREATE, ClassicSelection::NewPanel, 234, 36, 172, 148, 30, 106, 112, 23},
+        {CSMW_BTN_DELETE, ClassicSelection::DeletePanel, 0, 389, 179, 61, 103, 14, 60, 18},
+        {CSMW_BTN_CONNECT, ClassicSelection::OkPanel, 461, 389, 179, 61, 16, 14, 60, 18}
+    };
+
+    void PositionPlates(CButton* buttons)
+    {
+        auto& input = CInput::Instance();
+        for (const auto& plate : plates)
+        {
+            auto& button = buttons[plate.button];
+            button.SetSize(plate.hitWidth * input.GetScreenWidth() / REFERENCE_WIDTH,
+                           plate.hitHeight * input.GetScreenHeight() / REFERENCE_HEIGHT);
+            button.SetPosition(plate.HitX() * input.GetScreenWidth() / REFERENCE_WIDTH,
+                               plate.HitY() * input.GetScreenHeight() / REFERENCE_HEIGHT);
+        }
+    }
+
+    void RenderGuardians()
+    {
+        using namespace ClassicSelection;
+        EnableAlphaTest();
+        glColor3f(1.f, 1.f, 1.f);
+        for (bool left : {false, true})
+        {
+            const float direction = left ? -1.f : 1.f;
+            const float u = left ? 106.f / 128 : 0.f;
+            const float x = left ? 0.f : 534.f;
+            RenderBitmap(KnightTop, x, 2, 106, 256, u, 0, direction * 106 / 128, 1);
+            RenderBitmap(KnightBottom, x, 258, 106, 222, u, 0, direction * 106 / 128, 222.f / 256);
+            RenderBitmap(Border, left ? 0.f : 448.f, -34, 192, 37,
+                         left ? 0.f : 0.75f, 0, -direction * 0.75f, 37.f / 64);
+        }
+        RenderBitmap(Guardian, 154, -5, 332, 71, 0, 0, 1, 71.f / 128);
+    }
+
+    void RenderPlates(CButton* buttons)
+    {
+        for (const auto& p : plates)
+        {
+            CButton& button = buttons[p.button];
+            if (!button.IsEnable()) continue;
+            const float texHeight = p.button == CSMW_BTN_CREATE ? 256.f : 64.f;
+            EnableAlphaTest();
+            RenderBitmap(p.texture, p.x, p.y, p.width, p.height, 0, 0, p.width / 256.f, p.height / texHeight);
+            if (button.CursorInObject())
+            {
+                DisableAlphaBlend();
+                RenderBitmap(p.texture + 1, p.HitX(), p.HitY(), p.hitWidth, p.hitHeight,
+                             0, 0, p.hitWidth / (p.hitWidth > 64 ? 128.f : 64.f), p.hitHeight / 32.f);
+            }
+        }
+        RenderGuardians();
+    }
+}
+
 void CCharSelMainWin::SetPosition(int nXCoord, int nYCoord)
 {
     CWin::SetPosition(nXCoord, nYCoord);
 
+    if (ClassicSelection::Enabled())
+    {
+        PositionPlates(m_aBtn);
+        return;
+    }
     const int buttonWidth = m_aBtn[0].GetWidth();
 
     m_aBtn[CSMW_BTN_CREATE].SetPosition(nXCoord, nYCoord);
@@ -163,6 +238,7 @@ void CCharSelMainWin::Show(bool bShow)
         sprite.Show(bShow);
     for (auto& button : m_aBtn)
         button.Show(bShow);
+    if (ClassicSelection::Enabled()) m_aBtn[CSMW_BTN_MENU].Show(false);
 }
 
 bool CCharSelMainWin::CursorInWin(int nArea)
@@ -176,6 +252,19 @@ bool CCharSelMainWin::CursorInWin(int nArea)
         return false;
     }
 
+    if (ClassicSelection::Enabled())
+    {
+        // CUIMng deactivates buttons before WA_ALL hit testing. CursorInObject
+        // requires an active button and would prevent this window regaining focus.
+        auto& input = CInput::Instance();
+        for (const auto& plate : plates)
+        {
+            auto& button = m_aBtn[plate.button];
+            if (button.IsEnable() && button.PtInSprite(input.GetCursorX(), input.GetCursorY()))
+                return true;
+        }
+        return false;
+    }
     return CWin::CursorInWin(nArea);
 }
 
@@ -219,8 +308,8 @@ void CCharSelMainWin::UpdateWhileActive(double dDeltaTick)
 
 void CCharSelMainWin::RenderControls()
 {
-    for (auto& sprite : m_asprBack)
-        sprite.Render();
+    if (!ClassicSelection::Enabled())
+        for (auto& sprite : m_asprBack) sprite.Render();
 
     ::EnableAlphaTest();
     ::glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
@@ -232,7 +321,8 @@ void CCharSelMainWin::RenderControls()
     if (m_bAccountBlockItem)
         RenderAccountBlockMessage();
 
-    CWin::RenderButtons();
+    if (ClassicSelection::Enabled()) RenderPlates(m_aBtn);
+    else CWin::RenderButtons();
 }
 
 void CCharSelMainWin::DeleteCharacter()

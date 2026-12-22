@@ -115,7 +115,7 @@ Validação em x86 Debug com 152 testes CTest aprovados. O jogador confirmou sel
 
 ## Instalador dos recursos 099B
 
-O instalador ativa a HUD com dragões e o login com navios em uma única execução. Ele exige uma instalação 0.99B autorizada como origem e o cliente recompilado com o pacote Data compatível como destino. O script não baixa arquivos, não compila o cliente e não instala o pacote Data base. Copiar o Data inteiro do 0.99B sobre o do fork pode impedir a inicialização.
+O instalador ativa a HUD com dragões, o login com navios e a seleção na floresta em uma única execução. Ele exige uma instalação 0.99B autorizada como origem e o cliente recompilado com o pacote Data compatível como destino. O script não baixa arquivos, não compila o cliente e não instala o pacote Data base. Copiar o Data inteiro do 0.99B sobre o do fork pode impedir a inicialização.
 
 Feche o jogo e abra o PowerShell na raiz do projeto. Ajuste os caminhos abaixo. Se você roda o jogo a partir de uma cópia de teste, indique essa pasta como destino. Os dois parâmetros também aceitam a própria pasta Data.
 
@@ -126,9 +126,9 @@ $destino = '.\MuMain-099B\out\build\windows-x86\src\Debug'
 .\scripts\install-classic-assets.ps1 -Source $origem -Target $destino
 ```
 
-A primeira chamada simula a instalação. A segunda confere os hashes SHA-256 de [25 arquivos](../scripts/classic-assets.csv), copia apenas os ausentes e verifica as cópias. Arquivos de outras distribuições podem ter os mesmos nomes e conteúdo diferente. Se faltar um recurso, a versão divergir ou houver conflito no destino, o script lista os problemas antes de copiar. Confira a origem e guarde os arquivos conflitantes em outra pasta antes de repetir. Se uma cópia for interrompida, execute novamente para completar os arquivos ausentes.
+A primeira chamada simula a instalação. A segunda confere os hashes SHA-256 de [43 arquivos](../scripts/classic-assets.csv), copia apenas os ausentes e verifica as cópias. Arquivos de outras distribuições podem ter os mesmos nomes e conteúdo diferente. Se faltar um recurso, a versão divergir ou houver conflito no destino, o script lista os problemas antes de copiar. Confira a origem e guarde os arquivos conflitantes em outra pasta antes de repetir. Se uma cópia for interrompida, execute novamente para completar os arquivos ausentes.
 
-Abra o executável do destino. Confira os três navios e a fada no login e as cabeças de dragão na barra após entrar no jogo. As seções abaixo descrevem a alternativa manual e como desativar cada restauração.
+Abra o executável do destino. Confira os três navios e a fada no login, os cavaleiros na seleção e as cabeças de dragão na barra após entrar no jogo. As seções abaixo descrevem a alternativa manual e como desativar cada restauração.
 
 ## F0.1 · Barra inferior clássica opcional
 
@@ -163,3 +163,11 @@ Para testar a cópia local, execute na raiz do projeto em PowerShell
 Set-Location MuMain-099B\out\test-1dca1ec64c46e125
 .\Main-Frota9.exe connect /u127.0.0.2 /p44405
 ```
+
+## Seleção de personagens na floresta
+
+Com o instalador atualizado, os 18 recursos de seleção de Data/Logo ficam em Data/ClassicSelection. O cliente recompilado usa essa pasta automaticamente. Renomeie a pasta com o jogo fechado para voltar à cena anterior. A cópia de teste local Main-Selecao.exe inclui também as restaurações anteriores.
+
+A floresta, a lua, a grama e as molduras usam as texturas clássicas. A composição é aproximada. Os personagens continuam em 3D e a grama é desenhada em camadas. O botão New Character aparece quando há vaga. Selecione um personagem para exibir OK e Delete. Esc abre o menu. O diálogo de criação e as regras de confirmação de exclusão continuam os do fork.
+
+Para conferir os cliques, selecione um personagem uma vez e use OK. Verifique também Enter, duplo clique, retorno à seleção e alinhamento após trocar a resolução. Para testar criação, abra a janela e cancele sem confirmar mudanças.

@@ -1,4 +1,5 @@
-﻿#include "stdafx.h"
+#include "stdafx.h"
+#include "Scenes/ClassicSelection.h"
 #include "UI/Legacy/UIControls.h"
 #include "Render/Models/ZzzBMD.h"
 #include "Engine/Object/ZzzInfomation.h"
@@ -5117,6 +5118,7 @@ void OpenCharacterSceneData()
 
 void ReleaseCharacterSceneData()
 {
+    ClassicSelection::Release();
     for (int i = BITMAP_LOG_IN; i <= BITMAP_LOG_IN_END; ++i)
         ::DeleteBitmap(i);
 
