@@ -112,3 +112,17 @@ O pacote teve o SHA-256 conferido com a publicação do MuMain. A cópia de test
 O pacote inclui ServerList.json e não traz ServerList.bmd. Sem grupos clássicos carregados, o seletor agora exibe grupos numerados segundo os canais que o ConnectServer anuncia. Clique no grupo e escolha o canal. A apresentação personalizada do JSON, incluindo rótulos VIP e PvP, não é interpretada. Com grupos BMD disponíveis, o layout clássico continua sendo usado.
 
 Validação em x86 Debug com 152 testes CTest aprovados. O jogador confirmou seleção e entrada no jogo. A sessão registrou arquivos ausentes de itens, nomes de NPCs, habilidades de monstros, sons e texturas. Verificar inventário, lojas, nomes e combate antes de considerar o pacote plenamente compatível. Não houve validação de desempenho ou widescreen nesta rodada.
+
+## F0.1 · Barra inferior clássica opcional
+
+Com o jogo fechado, crie `Data/Interface/Classic099/` ao lado das demais pastas da interface do cliente compilado. Copie os oito arquivos abaixo de uma instalação 0.99B autorizada. Mantenha os nomes e não substitua as texturas modernas. O script install_bar.py usa outro método e não é necessário.
+
+- Fundo — menu01_new.OZJ, Menu02.OZJ e Menu03_new.OZJ.
+- Vida, veneno, mana e AG — Menu_Red.OZJ, Menu_Green.OZJ, Menu_Blue.OZJ e Menu03_new_AG.OZJ.
+- Cabeças de dragão — Menu04.OZT, espelhada à direita.
+
+Inicie o executável recompilado. Na cópia de teste local ele se chama Main-Classic.exe. Se faltar algum dos oito arquivos, o cliente usa o layout anterior. Para desativar a barra, renomeie a pasta para Classic099.off e reinicie o jogo.
+
+A barra mostra Q/W/E e a habilidade selecionada. R e os atalhos numéricos continuam no teclado, sem ícones na barra. O ícone de grupo abre a party. A barra de experiência representa o nível inteiro. O botão da loja de cash e o indicador de escudo ficam ocultos.
+
+O jogador confirmou a barra e as cabeças de dragão em jogo. Ainda é preciso conferir o alinhamento em widescreen, as áreas de clique, a troca de habilidade, as poções e os indicadores durante o combate. Os testes automatizados não cobrem a aparência da HUD.

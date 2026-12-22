@@ -4,6 +4,7 @@
 
 #include "stdafx.h"
 #include <algorithm>
+#include <filesystem>
 #include "I18N/All.h"
 
 #include "UI/NewUI/HUD/NewUIMainFrameWindow.h"	// self
@@ -13,6 +14,7 @@
 #include "Audio/DSPlaySound.h"
 #include "Engine/Object/ZzzInfomation.h"
 #include "Render/Models/ZzzBMD.h"
+#include "Render/Sprites/GlobalBitmap.h"
 #include "Engine/Object/ZzzObject.h"
 #include "Engine/Object/ZzzCharacter.h"
 #include "Engine/Object/ZzzInterface.h"
@@ -31,6 +33,73 @@
 #include "GameShop/InGameShopSystem.h"
 #endif //PBG_ADD_INGAMESHOP_UI_MAINFRAME
 
+namespace
+{
+    namespace ClassicHud
+    {
+        constexpr int Height = 48;
+        constexpr int Top = REFERENCE_HEIGHT - Height;
+        constexpr int DragonWidth = 108, DragonHeight = 45;
+        constexpr int OrbWidth = 53;
+        constexpr int LifeX = 98;
+        constexpr int ManaX = REFERENCE_WIDTH - LifeX - OrbWidth;
+        constexpr int AgX = 546, AgY = Top + 6, AgWidth = 15, AgHeight = 36;
+        constexpr int PotionX = 205, PotionPitch = 33, PotionY = Top + 20;
+        constexpr int VisiblePotions = 3;
+        constexpr int SkillX = 312, SkillY = Top + 18, SkillWidth = 32, SkillHeight = 30;
+        constexpr int ButtonY = Top + 19, ButtonSize = 28;
+        constexpr int PartyX = 344, CharacterX = 377, InventoryX = 409;
+        constexpr int ExperienceX = 219, ExperienceY = Top + 5;
+        constexpr int ExperienceWidth = 200, ExperienceHeight = 6;
+        bool active = false;
+
+        bool HasTextures()
+        {
+            constexpr const char* files[] = {
+                "menu01_new.OZJ", "Menu02.OZJ", "Menu03_new.OZJ", "Menu_Blue.OZJ",
+                "Menu_Green.OZJ", "Menu_Red.OZJ", "Menu03_new_AG.OZJ", "Menu04.OZT"
+            };
+            const std::filesystem::path folder("Data/Interface/Classic099");
+            std::error_code error;
+            for (const auto* file : files)
+                if (!std::filesystem::is_regular_file(folder / file, error))
+                    return false;
+            return true;
+        }
+
+        void DrawDragons(GLuint texture)
+        {
+            const auto& bitmap = Bitmaps[texture];
+            const float u = 0.5f / bitmap.Width;
+            const float v = 0.5f / bitmap.Height;
+            const float du = (DragonWidth - 1.f) / bitmap.Width;
+            const float dv = (DragonHeight - 1.f) / bitmap.Height;
+            constexpr int y = Top - DragonHeight;
+            RenderBitmap(texture, 0, y, DragonWidth, DragonHeight, u, v, du, dv);
+            RenderBitmap(texture, REFERENCE_WIDTH - DragonWidth, y, DragonWidth, DragonHeight,
+                         u + du, v, -du, dv);
+        }
+
+        void DrawExperience(double ratio, long long current, long long next)
+        {
+            const float fill = ExperienceWidth * static_cast<float>(ratio);
+            if (fill > 0)
+            {
+                glColor4f(1.f, 0.78f, 0.12f, 1.f);
+                RenderColor(ExperienceX, ExperienceY, fill, ExperienceHeight);
+                EndRenderColor();
+                glColor4f(1.f, 1.f, 1.f, 1.f);
+            }
+            if (SEASON3B::CheckMouseIn(ExperienceX, ExperienceY, ExperienceWidth, ExperienceHeight))
+            {
+                wchar_t tip[256];
+                mu_swprintf(tip, I18N::Game::EXPI64dI64d, current, next);
+                RenderTipText(ExperienceX, Top - 16, tip);
+            }
+        }
+    }
+}
+
 SEASON3B::CNewUIMainFrameWindow::CNewUIMainFrameWindow()
 {
     m_bExpEffect = false;
@@ -47,14 +116,17 @@ SEASON3B::CNewUIMainFrameWindow::~CNewUIMainFrameWindow()
 
 void SEASON3B::CNewUIMainFrameWindow::LoadImages()
 {
-    LoadBitmap(L"Interface\\newui_menu01.jpg", IMAGE_MENU_1, GL_LINEAR);
-    LoadBitmap(L"Interface\\newui_menu02.jpg", IMAGE_MENU_2, GL_LINEAR);
-    LoadBitmap(L"Interface\\partCharge1\\newui_menu03.jpg", IMAGE_MENU_3, GL_LINEAR);
-    LoadBitmap(L"Interface\\newui_menu02-03.jpg", IMAGE_MENU_2_1, GL_LINEAR);
-    LoadBitmap(L"Interface\\newui_menu_blue.jpg", IMAGE_GAUGE_BLUE, GL_LINEAR);
-    LoadBitmap(L"Interface\\newui_menu_green.jpg", IMAGE_GAUGE_GREEN, GL_LINEAR);
-    LoadBitmap(L"Interface\\newui_menu_red.jpg", IMAGE_GAUGE_RED, GL_LINEAR);
-    LoadBitmap(L"Interface\\newui_menu_ag.jpg", IMAGE_GAUGE_AG, GL_LINEAR);
+    ClassicHud::active = ClassicHud::HasTextures();
+    LoadBitmap(ClassicHud::active ? L"Interface\\Classic099\\menu01_new.jpg" : L"Interface\\newui_menu01.jpg", IMAGE_MENU_1, GL_LINEAR);
+    LoadBitmap(ClassicHud::active ? L"Interface\\Classic099\\Menu02.jpg" : L"Interface\\newui_menu02.jpg", IMAGE_MENU_2, GL_LINEAR);
+    LoadBitmap(ClassicHud::active ? L"Interface\\Classic099\\Menu03_new.jpg" : L"Interface\\partCharge1\\newui_menu03.jpg", IMAGE_MENU_3, GL_LINEAR);
+    // The classic HUD has no expanded hotkey strip, so its texture slot is free.
+    LoadBitmap(ClassicHud::active ? L"Interface\\Classic099\\Menu04.tga" : L"Interface\\newui_menu02-03.jpg",
+               IMAGE_MENU_2_1, GL_LINEAR);
+    LoadBitmap(ClassicHud::active ? L"Interface\\Classic099\\Menu_Blue.jpg" : L"Interface\\newui_menu_blue.jpg", IMAGE_GAUGE_BLUE, GL_LINEAR);
+    LoadBitmap(ClassicHud::active ? L"Interface\\Classic099\\Menu_Green.jpg" : L"Interface\\newui_menu_green.jpg", IMAGE_GAUGE_GREEN, GL_LINEAR);
+    LoadBitmap(ClassicHud::active ? L"Interface\\Classic099\\Menu_Red.jpg" : L"Interface\\newui_menu_red.jpg", IMAGE_GAUGE_RED, GL_LINEAR);
+    LoadBitmap(ClassicHud::active ? L"Interface\\Classic099\\Menu03_new_AG.jpg" : L"Interface\\newui_menu_ag.jpg", IMAGE_GAUGE_AG, GL_LINEAR);
     LoadBitmap(L"Interface\\newui_menu_sd.jpg", IMAGE_GAUGE_SD, GL_LINEAR);
     LoadBitmap(L"Interface\\newui_exbar.jpg", IMAGE_GAUGE_EXBAR, GL_LINEAR);
     LoadBitmap(L"Interface\\Exbar_Master.jpg", IMAGE_MASTER_GAUGE_BAR, GL_LINEAR);
@@ -147,6 +219,15 @@ void SEASON3B::CNewUIMainFrameWindow::SetButtonInfo()
     m_BtnWindow.ChangeImgColor(BUTTON_STATE_UP, RGBA(255, 255, 255, 255));
     m_BtnWindow.ChangeImgColor(BUTTON_STATE_DOWN, RGBA(255, 255, 255, 255));
     m_BtnWindow.ChangeToolTipText(&I18N::Game::MenuU, true);
+
+    if (ClassicHud::active)
+    {
+        using namespace ClassicHud;
+        m_BtnChaInfo.ChangeButtonInfo(CharacterX, ButtonY, ButtonSize, ButtonSize);
+        m_BtnMyInven.ChangeButtonInfo(InventoryX, ButtonY, ButtonSize, ButtonSize);
+        m_BtnFriend.ChangeButtonInfo(PartyX, ButtonY, ButtonSize, ButtonSize);
+        m_BtnWindow.ChangeButtonInfo(5, Top + 2, 55, 20);
+    }
 }
 
 void SEASON3B::CNewUIMainFrameWindow::Release()
@@ -179,9 +260,9 @@ bool SEASON3B::CNewUIMainFrameWindow::Render()
 
     EnableAlphaTest();
     RenderLifeMana();
-    RenderGuageSD();
+    if (!ClassicHud::active) RenderGuageSD();
     RenderGuageAG();
-    RenderButtons();
+    if (!ClassicHud::active) RenderButtons();
     RenderExperience();
     DisableAlphaBlend();
 
@@ -208,7 +289,7 @@ void SEASON3B::CNewUIMainFrameWindow::RenderFrame()
     float width, height;
     float x, y;
 
-    width = 256.f; height = 51.f;
+    width = 256.f; height = ClassicHud::active ? ClassicHud::Height : 51.f;
     x = 0.f; y = (float)REFERENCE_HEIGHT - height;
     SEASON3B::RenderImage(IMAGE_MENU_1, x, y, width, height);
     width = 128.f;
@@ -217,6 +298,11 @@ void SEASON3B::CNewUIMainFrameWindow::RenderFrame()
     width = 256.f;
     x = 256.f + 128.f;
     SEASON3B::RenderImage(IMAGE_MENU_3, x, y, width, height);
+    if (ClassicHud::active)
+    {
+        ClassicHud::DrawDragons(IMAGE_MENU_2_1);
+        return;
+    }
 
     if (g_pSkillList->IsSkillListUp() == true)
     {
@@ -270,9 +356,9 @@ void SEASON3B::CNewUIMainFrameWindow::RenderLifeMana()
     float fY, fH, fV;
 
     // life
-    width = 45.f;
-    x = 158;
-    height = 39.f;
+    width = ClassicHud::active ? ClassicHud::OrbWidth : 45.f;
+    x = ClassicHud::active ? ClassicHud::LifeX : 158;
+    height = ClassicHud::active ? ClassicHud::Height : 39.f;
     y = (float)REFERENCE_HEIGHT - 48.f;
 
     fY = y + (fLife * height);
@@ -297,9 +383,9 @@ void SEASON3B::CNewUIMainFrameWindow::RenderLifeMana()
     }
 
     // mana
-    width = 45.f;
-    x = 256.f + 128.f + 53.f;
-    height = 39.f;
+    width = ClassicHud::active ? ClassicHud::OrbWidth : 45.f;
+    x = ClassicHud::active ? ClassicHud::ManaX : 256.f + 128.f + 53.f;
+    height = ClassicHud::active ? ClassicHud::Height : 39.f;
     y = (float)REFERENCE_HEIGHT - 48.f;
 
     fY = y + (fMana * height);
@@ -344,12 +430,19 @@ void SEASON3B::CNewUIMainFrameWindow::RenderGuageAG()
 
     width = 16.f, height = 39.f;
     x = 256 + 128 + 36; y = (float)REFERENCE_HEIGHT - 49.f;
+    if (ClassicHud::active)
+    {
+        x = ClassicHud::AgX;
+        y = ClassicHud::AgY;
+        width = ClassicHud::AgWidth;
+        height = ClassicHud::AgHeight;
+    }
     fY = y + (fSkillMana * height);
     fH = height - (fSkillMana * height);
     fV = fSkillMana;
 
     RenderBitmap(IMAGE_GAUGE_AG, x, fY, width, fH, 0.f, fV * height / 64.f, width / 16.f, (1.0f - fV) * height / 64.f);
-    SEASON3B::RenderNumber(x + 10, REFERENCE_HEIGHT - 18, (int)dwSkillMana);
+    if (!ClassicHud::active) SEASON3B::RenderNumber(x + 10, REFERENCE_HEIGHT - 18, (int)dwSkillMana);
 
     if (SEASON3B::CheckMouseIn(x, y, width, height) == true)
     {
@@ -480,6 +573,8 @@ void SEASON3B::CNewUIMainFrameWindow::RenderExperience()
         const double fRatio = (fNeedExp > 0.0) ? std::clamp((fClampedExp - static_cast<double>(lowerBound)) / fNeedExp, 0.0, 1.0) : 0.0;
         int iExp = 0;
         double fProgress = 0.0;
+        if (ClassicHud::active)
+            return ClassicHud::DrawExperience(fRatio, dwExperience, dwNexExperience);
         buildExpSegment(fRatio, iExp, fProgress);
 
         if (m_bExpEffect == true)
@@ -574,6 +669,8 @@ void SEASON3B::CNewUIMainFrameWindow::RenderExperience()
         const double fRatio = (fNeedExp > 0.0) ? std::clamp((fClampedExp - static_cast<double>(lowerBound)) / fNeedExp, 0.0, 1.0) : 0.0;
         int iExp = 0;
         double fProgress = 0.0;
+        if (ClassicHud::active)
+            return ClassicHud::DrawExperience(fRatio, dwExperience, dwNexExperience);
         buildExpSegment(fRatio, iExp, fProgress);
 
         if (m_bExpEffect == true)
@@ -777,6 +874,12 @@ bool SEASON3B::CNewUIMainFrameWindow::BtnProcess()
         }
         else if (m_BtnFriend.UpdateMouseEvent() == true)
         {
+            if (ClassicHud::active)
+            {
+                g_pNewUISystem->Toggle(SEASON3B::INTERFACE_PARTY);
+                PlayBuffer(SOUND_CLICK01);
+                return true;
+            }
             if (gMapManager.InChaosCastle() == true)
             {
                 PlayBuffer(SOUND_CLICK01);
@@ -807,7 +910,7 @@ bool SEASON3B::CNewUIMainFrameWindow::BtnProcess()
         }
 
 #ifdef PBG_ADD_INGAMESHOP_UI_MAINFRAME
-        else if (m_BtnCShop.UpdateMouseEvent() == true)
+        else if (!ClassicHud::active && m_BtnCShop.UpdateMouseEvent() == true)
         {
             if (g_pInGameShop->IsInGameShopOpen() == false)
                 return false;
@@ -1226,7 +1329,7 @@ void SEASON3B::CNewUIItemHotKey::RenderItems()
 {
     float x, y, width, height;
 
-    for (int i = 0; i < HOTKEY_COUNT; ++i)
+    for (int i = 0; i < (ClassicHud::active ? ClassicHud::VisiblePotions : HOTKEY_COUNT); ++i)
     {
         int iIndex = GetHotKeyItemIndex(i);
         if (iIndex != -1)
@@ -1234,7 +1337,8 @@ void SEASON3B::CNewUIItemHotKey::RenderItems()
             ITEM* pItem = g_pMyInventory->FindItem(iIndex);
             if (pItem)
             {
-                x = 10 + (i * 38); y = 443; width = 20; height = 20;
+                x = ClassicHud::active ? ClassicHud::PotionX + i * ClassicHud::PotionPitch : 10 + (i * 38);
+                y = ClassicHud::active ? ClassicHud::PotionY : 443; width = 20; height = 20;
                 RenderItem3D(x, y, width, height, pItem->Type, pItem->Level, 0, 0);
             }
         }
@@ -1247,12 +1351,13 @@ void SEASON3B::CNewUIItemHotKey::RenderItemCount()
 
     glColor4f(1.f, 1.f, 1.f, 1.f);
 
-    for (int i = 0; i < HOTKEY_COUNT; ++i)
+    for (int i = 0; i < (ClassicHud::active ? ClassicHud::VisiblePotions : HOTKEY_COUNT); ++i)
     {
         int iCount = GetHotKeyItemIndex(i, true);
         if (iCount > 0)
         {
-            x = 30 + (i * 38); y = 457; width = 8; height = 9;
+            x = ClassicHud::active ? ClassicHud::PotionX + i * ClassicHud::PotionPitch + 13 : 30 + (i * 38);
+            y = ClassicHud::active ? ClassicHud::PotionY + 13 : 457; width = 8; height = 9;
             SEASON3B::RenderNumber(x, y, iCount);
         }
     }
@@ -1398,7 +1503,10 @@ bool SEASON3B::CNewUISkillList::UpdateMouseEvent()
         return true;
     }
 
-    x = 385.f; y = 431.f; width = 32.f; height = 38.f;
+    x = ClassicHud::active ? ClassicHud::SkillX : 385.f;
+    y = ClassicHud::active ? ClassicHud::SkillY : 431.f;
+    width = ClassicHud::active ? ClassicHud::SkillWidth : 32.f;
+    height = ClassicHud::active ? ClassicHud::SkillHeight : 38.f;
     if (m_EventState == EVENT_NONE && MouseLButtonPush == false
         && SEASON3B::CheckMouseIn(x, y, width, height) == true)
     {
@@ -1447,102 +1555,106 @@ bool SEASON3B::CNewUISkillList::UpdateMouseEvent()
         return false;
     }
 
-    x = 222.f; y = 431.f; width = 32.f * 5.f; height = 38.f;
-    if (m_EventState == EVENT_NONE && MouseLButtonPush == false
-        && SEASON3B::CheckMouseIn(x, y, width, height) == true)
+    if (!ClassicHud::active)
     {
-        m_EventState = EVENT_BTN_HOVER_SKILLHOTKEY;
-        return true;
-    }
-    if (m_EventState == EVENT_BTN_HOVER_SKILLHOTKEY && MouseLButtonPush == false
-        && SEASON3B::CheckMouseIn(x, y, width, height) == false)
-    {
-        m_EventState = EVENT_NONE;
-        return true;
-    }
-    if (m_EventState == EVENT_BTN_HOVER_SKILLHOTKEY && MouseLButtonPush == true
-        && SEASON3B::CheckMouseIn(x, y, width, height) == true)
-    {
-        m_EventState = EVENT_BTN_DOWN_SKILLHOTKEY;
-        return false;
-    }
-
-    x = 190.f; y = 431.f; width = 32.f; height = 38.f;
-    int iStartIndex = (m_bHotKeySkillListUp == true) ? 6 : 1;
-    for (int i = 0, iIndex = iStartIndex; i < 5; ++i, iIndex++)
-    {
-        x += width;
-
-        if (iIndex == 10)
+        x = 222.f; y = 431.f; width = 32.f * 5.f; height = 38.f;
+        if (m_EventState == EVENT_NONE && MouseLButtonPush == false
+            && SEASON3B::CheckMouseIn(x, y, width, height) == true)
         {
-            iIndex = 0;
+            m_EventState = EVENT_BTN_HOVER_SKILLHOTKEY;
+            return true;
         }
-        if (SEASON3B::CheckMouseIn(x, y, width, height) == true)
-        {
-            if (m_iHotKeySkillType[iIndex] == -1)
-            {
-                if (m_EventState == EVENT_BTN_HOVER_SKILLHOTKEY)
-                {
-                    m_bRenderSkillInfo = false;
-                    m_iRenderSkillInfoType = -1;
-                }
-                if (m_EventState == EVENT_BTN_DOWN_SKILLHOTKEY && MouseLButtonPush == false)
-                {
-                    m_EventState = EVENT_NONE;
-                }
-                continue;
-            }
-
-            WORD bySkillType = CharacterAttribute->Skill[m_iHotKeySkillType[iIndex]];
-
-            if (bySkillType == 0 || (bySkillType >= AT_SKILL_STUN && bySkillType <= AT_SKILL_REMOVAL_BUFF))
-                continue;
-
-            BYTE bySkillUseType = SkillAttribute[bySkillType].SkillUseType;
-
-            if (bySkillUseType == SKILL_USE_TYPE_MASTERLEVEL)
-            {
-                continue;
-            }
-
-            if (m_EventState == EVENT_BTN_HOVER_SKILLHOTKEY)
-            {
-                m_bRenderSkillInfo = true;
-                m_iRenderSkillInfoType = m_iHotKeySkillType[iIndex];
-                m_iRenderSkillInfoPosX = x - 5;
-                m_iRenderSkillInfoPosY = y;
-                return true;
-            }
-            if (m_EventState == EVENT_BTN_DOWN_SKILLHOTKEY)
-            {
-                if (MouseLButtonPush == false)
-                {
-                    if (m_iRenderSkillInfoType == m_iHotKeySkillType[iIndex])
-                    {
-                        m_EventState = EVENT_NONE;
-                        m_wHeroPriorSkill = CharacterAttribute->Skill[Hero->CurrentSkill];
-                        Hero->CurrentSkill = m_iHotKeySkillType[iIndex];
-                        PlayBuffer(SOUND_CLICK01);
-                        return false;
-                    }
-                    else
-                    {
-                        m_EventState = EVENT_NONE;
-                    }
-                }
-            }
-        }
-    }
-
-    x = 222.f; y = 431.f; width = 32.f * 5.f; height = 38.f;
-    if (m_EventState == EVENT_BTN_DOWN_SKILLHOTKEY)
-    {
-        if (MouseLButtonPush == false && SEASON3B::CheckMouseIn(x, y, width, height) == false)
+        if (m_EventState == EVENT_BTN_HOVER_SKILLHOTKEY && MouseLButtonPush == false
+            && SEASON3B::CheckMouseIn(x, y, width, height) == false)
         {
             m_EventState = EVENT_NONE;
             return true;
         }
-        return false;
+        if (m_EventState == EVENT_BTN_HOVER_SKILLHOTKEY && MouseLButtonPush == true
+            && SEASON3B::CheckMouseIn(x, y, width, height) == true)
+        {
+            m_EventState = EVENT_BTN_DOWN_SKILLHOTKEY;
+            return false;
+        }
+
+        x = 190.f; y = 431.f; width = 32.f; height = 38.f;
+        int iStartIndex = (m_bHotKeySkillListUp == true) ? 6 : 1;
+        for (int i = 0, iIndex = iStartIndex; i < 5; ++i, iIndex++)
+        {
+            x += width;
+
+            if (iIndex == 10)
+            {
+                iIndex = 0;
+            }
+            if (SEASON3B::CheckMouseIn(x, y, width, height) == true)
+            {
+                if (m_iHotKeySkillType[iIndex] == -1)
+                {
+                    if (m_EventState == EVENT_BTN_HOVER_SKILLHOTKEY)
+                    {
+                        m_bRenderSkillInfo = false;
+                        m_iRenderSkillInfoType = -1;
+                    }
+                    if (m_EventState == EVENT_BTN_DOWN_SKILLHOTKEY && MouseLButtonPush == false)
+                    {
+                        m_EventState = EVENT_NONE;
+                    }
+                    continue;
+                }
+
+                WORD bySkillType = CharacterAttribute->Skill[m_iHotKeySkillType[iIndex]];
+
+                if (bySkillType == 0 || (bySkillType >= AT_SKILL_STUN && bySkillType <= AT_SKILL_REMOVAL_BUFF))
+                    continue;
+
+                BYTE bySkillUseType = SkillAttribute[bySkillType].SkillUseType;
+
+                if (bySkillUseType == SKILL_USE_TYPE_MASTERLEVEL)
+                {
+                    continue;
+                }
+
+                if (m_EventState == EVENT_BTN_HOVER_SKILLHOTKEY)
+                {
+                    m_bRenderSkillInfo = true;
+                    m_iRenderSkillInfoType = m_iHotKeySkillType[iIndex];
+                    m_iRenderSkillInfoPosX = x - 5;
+                    m_iRenderSkillInfoPosY = y;
+                    return true;
+                }
+                if (m_EventState == EVENT_BTN_DOWN_SKILLHOTKEY)
+                {
+                    if (MouseLButtonPush == false)
+                    {
+                        if (m_iRenderSkillInfoType == m_iHotKeySkillType[iIndex])
+                        {
+                            m_EventState = EVENT_NONE;
+                            m_wHeroPriorSkill = CharacterAttribute->Skill[Hero->CurrentSkill];
+                            Hero->CurrentSkill = m_iHotKeySkillType[iIndex];
+                            PlayBuffer(SOUND_CLICK01);
+                            return false;
+                        }
+                        else
+                        {
+                            m_EventState = EVENT_NONE;
+                        }
+                    }
+                }
+            }
+        }
+
+        x = 222.f; y = 431.f; width = 32.f * 5.f; height = 38.f;
+        if (m_EventState == EVENT_BTN_DOWN_SKILLHOTKEY)
+        {
+            if (MouseLButtonPush == false && SEASON3B::CheckMouseIn(x, y, width, height) == false)
+            {
+                m_EventState = EVENT_NONE;
+                return true;
+            }
+            return false;
+        }
+
     }
 
     if (m_bSkillList == false)
@@ -1915,6 +2027,11 @@ void SEASON3B::CNewUISkillList::RenderCurrentSkillAndHotSkillList()
 
     if (bySkillNumber > 0)
     {
+        if (ClassicHud::active)
+        {
+            RenderSkillIcon(Hero->CurrentSkill, ClassicHud::SkillX + 6, ClassicHud::SkillY + 1, 20, 28);
+            return;
+        }
         int iStartSkillIndex = 1;
         if (m_bHotKeySkillListUp)
         {
