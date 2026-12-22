@@ -1,5 +1,7 @@
 # SharpSSeMU-099B
 
+**Classic Reimagined (PT-BR)** · [Visão](docs/PROJECT_VISION.md) · [Fase 0 do cliente](docs/CLIENT_PHASE_0.md) · [Ambiente local](docs/SETUP.md) · [Guia para agentes](AGENTS.md)
+
 🌐 **English** · [Español](README.es.md)
 
 MU Online **0.99B**, in two projects that name their origin:
