@@ -907,13 +907,12 @@ void SEASON3B::CNewUIOptionWindow::SyncResolutionComboToWindow()
 // (MuApplyWindowResolution -> SDL_SetWindowFullscreen / SDL_SetWindowSize)
 // rather than driving the OS directly: the old Win32 ChangeDisplaySettings /
 // SetWindowLongPtr path fought SDL and left its state inconsistent with a
-// later resolution change. Keeps the current size and applies the new mode.
+// later resolution change. Restore the last window size when leaving fullscreen.
 void SEASON3B::CNewUIOptionWindow::ApplyWindowModeToggle()
 {
-    g_bUseWindowMode = m_bWindowedMode ? TRUE : FALSE;
-    GameConfig::GetInstance().SetWindowMode(m_bWindowedMode);
-
     MuApplyWindowResolution(WindowWidth, WindowHeight, m_bWindowedMode);
+    m_bWindowedMode = g_bUseWindowMode != FALSE;
+    GameConfig::GetInstance().SetWindowMode(m_bWindowedMode);
 
     // The mode switch may have coerced the size (closest fullscreen mode,
     // borderless desktop fallback), so save AFTER the apply and persist the

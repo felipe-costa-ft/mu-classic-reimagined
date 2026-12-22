@@ -1221,15 +1221,18 @@ void MainScene(HDC hDC)
             // Always render ImGui (shows "Open Editor" button when closed, or full UI when open)
             g_MuEditorCore.Render();
 
-            // Render game cursor on top of ImGui if not hovering UI
+            // The editor cursor pass already runs after all overlays.
             extern bool g_bRenderGameCursor;
             if (g_bRenderGameCursor)
+#else
+            // The login and selection scenes draw options after RenderInfomation.
+            if (SceneFlag == LOG_IN_SCENE || SceneFlag == CHARACTER_SCENE)
+#endif
             {
                 BeginBitmap();
                 RenderCursor();
                 EndBitmap();
             }
-#endif
             // DXP-23: split into its own Present bucket (was folded into Other). A large reading
             // here means the CPU is stalling waiting for the GPU command queue to drain (GPU-side
             // cost, e.g. vsync block or genuine fill-rate/shader cost), not CPU-side render logic.

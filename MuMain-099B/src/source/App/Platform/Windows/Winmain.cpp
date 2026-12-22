@@ -1057,6 +1057,36 @@ namespace
     }
 }
 
+// Use the current monitor's work area, excluding the taskbar and decorations.
+// Only recover an oversized window on startup or when leaving fullscreen.
+static void FitWindowToDesktop(int& width, int& height)
+{
+    SDL_Rect area{};
+    const auto display = SDL_GetDisplayForWindow(g_sdlWindow);
+    if (!SDL_GetDisplayUsableBounds(display, &area)) return;
+
+    int top = 0, left = 0, bottom = 0, right = 0;
+    SDL_GetWindowBordersSize(g_sdlWindow, &top, &left, &bottom, &right);
+    const int availableWidth = area.w - left - right;
+    const int availableHeight = area.h - top - bottom;
+    if (width <= availableWidth && height <= availableHeight) return;
+
+    // Prefer a standard size that the options combo can display.
+    constexpr SDL_Point fallbackSizes[] = {
+        {1920, 1080}, {1600, 900}, {1280, 720}, {1024, 768}, {800, 600}, {640, 480}
+    };
+    for (const auto& size : fallbackSizes)
+    {
+        if (size.x <= availableWidth && size.y <= availableHeight &&
+            size.x <= width && size.y <= height)
+        {
+            width = size.x;
+            height = size.y;
+            return;
+        }
+    }
+}
+
 // Resolution change through SDL (issue #462). SDL owns the window on every
 // platform, so resize it via SDL rather than the OS. The old Windows path in
 // ApplyResolution() drove Win32 SetWindowPos/ChangeDisplaySettings on g_hWnd,
@@ -1069,17 +1099,33 @@ namespace
 void MuApplyWindowResolution(unsigned int width, unsigned int height, bool windowed)
 {
     if (!g_sdlWindow || width == 0 || height == 0) return;
-    const int w = static_cast<int>(width);
-    const int h = static_cast<int>(height);
+    int w = static_cast<int>(width);
+    int h = static_cast<int>(height);
+    const bool wasFullscreen = (SDL_GetWindowFlags(g_sdlWindow) & SDL_WINDOW_FULLSCREEN) != 0;
+    static SDL_Point lastWindowSize{};
 
     if (windowed)
     {
-        SDL_SetWindowFullscreen(g_sdlWindow, false);
+        if (wasFullscreen)
+        {
+            SDL_SetWindowFullscreen(g_sdlWindow, false);
+            SDL_SyncWindow(g_sdlWindow);
+            SDL_SetWindowFullscreenMode(g_sdlWindow, nullptr);
+            SDL_RestoreWindow(g_sdlWindow);
+            SDL_SyncWindow(g_sdlWindow);
+            if (lastWindowSize.x > 0 && lastWindowSize.y > 0)
+            {
+                w = lastWindowSize.x;
+                h = lastWindowSize.y;
+            }
+            FitWindowToDesktop(w, h);
+        }
         SDL_SetWindowSize(g_sdlWindow, w, h);
         SDL_SetWindowPosition(g_sdlWindow, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
     }
     else
     {
+        if (!wasFullscreen) SDL_GetWindowSize(g_sdlWindow, &lastWindowSize.x, &lastWindowSize.y);
         // Pick the closest real fullscreen mode so the monitor switches
         // resolution; fall back to borderless desktop if none matches.
         SDL_DisplayMode mode;
@@ -1099,6 +1145,8 @@ void MuApplyWindowResolution(unsigned int width, unsigned int height, bool windo
     // WindowWidth/Height, and config must record what happened, not what was
     // asked for. Logical size, matching what SDL_EVENT_WINDOW_RESIZED carries.
     SDL_SyncWindow(g_sdlWindow);
+    g_bUseFullscreenMode = (SDL_GetWindowFlags(g_sdlWindow) & SDL_WINDOW_FULLSCREEN) ? TRUE : FALSE;
+    g_bUseWindowMode = !g_bUseFullscreenMode;
     int actualW = w, actualH = h;
     SDL_GetWindowSize(g_sdlWindow, &actualW, &actualH);
     HandleWindowResize(actualW, actualH);
@@ -1803,6 +1851,24 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine, int nC
     }
 
     g_ErrorReport.Write(L"> Start window success.\r\n");
+
+    if (g_bUseWindowMode)
+    {
+        int w = static_cast<int>(WindowWidth), h = static_cast<int>(WindowHeight);
+        FitWindowToDesktop(w, h);
+        if (w != WindowWidth || h != WindowHeight)
+        {
+            SDL_SetWindowSize(g_sdlWindow, w, h);
+            SDL_SetWindowPosition(g_sdlWindow, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+            SDL_SyncWindow(g_sdlWindow);
+            SDL_GetWindowSize(g_sdlWindow, &w, &h);
+            WindowWidth = w;
+            WindowHeight = h;
+            g_fScreenRate_x = float(w) / REFERENCE_WIDTH;
+            g_fScreenRate_y = float(h) / REFERENCE_HEIGHT;
+            GameConfig::GetInstance().SetWindowSize(w, h);
+        }
+    }
 
     // Initialize OpenGL viewport dimensions to match window dimensions
     // This ensures they're correct even if WM_SIZE hasn't fired yet or sent wrong values
