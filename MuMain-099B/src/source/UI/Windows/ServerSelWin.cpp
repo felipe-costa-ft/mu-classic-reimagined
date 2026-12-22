@@ -161,6 +161,8 @@ void CServerSelWin::SetServerBtnPosition()
 
     int nServerBtnBasePosY = nLServerGBtnHeightSum > nServerBtnHeightSum ? nLServerGBtnTop : nLServerGBtnTop - (nServerBtnHeightSum - nLServerGBtnHeightSum);
 
+    if (m_icntServerGroup == 1)
+        nServerBtnBasePosY = m_aServerGroupBtn[0].GetYPos() + SERVER_GROUP_BTN_HEIGHT + SSW_GAP_HEIGHT;
     for (int i = 0; i < m_pSelectServerGroup->GetServerSize(); i++)
     {
         m_aServerBtn[i].SetPosition(nServerBtnPosX, nServerBtnBasePosY + nServerBtnHeight * i);
@@ -217,7 +219,7 @@ void CServerSelWin::UpdateDisplay()
 
     while (g_ServerListManager->GetNext(pServerGroup))
     {
-        if (pServerGroup->m_iWidthPos == CServerGroup::SBP_CENTER)
+        if (m_icntServerGroup == 1 || pServerGroup->m_iWidthPos == CServerGroup::SBP_CENTER)
         {
             if (m_bTestServerBtn == true)
                 continue;
@@ -248,6 +250,9 @@ void CServerSelWin::UpdateDisplay()
         }
     }
 
+    if (m_icntServerGroup == 1)
+        m_aServerGroupBtn[0].SetPosition(CWin::GetXPos() + (CWin::GetWidth() - SERVER_GROUP_BTN_WIDTH) / 2,
+            m_aServerGroupBtn[1].GetYPos() + SERVER_GROUP_BTN_HEIGHT);
     ShowServerGBtns();
     ShowDecoSprite();
 

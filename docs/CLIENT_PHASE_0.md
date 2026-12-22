@@ -126,3 +126,23 @@ Inicie o executável recompilado. Na cópia de teste local ele se chama Main-Cla
 A barra mostra Q/W/E e a habilidade selecionada. R e os atalhos numéricos continuam no teclado, sem ícones na barra. O ícone de grupo abre a party. A barra de experiência representa o nível inteiro. O botão da loja de cash e o indicador de escudo ficam ocultos.
 
 O jogador confirmou a barra e as cabeças de dragão em jogo. Ainda é preciso conferir o alinhamento em widescreen, as áreas de clique, a troca de habilidade, as poções e os indicadores durante o combate. Os testes automatizados não cobrem a aparência da HUD.
+
+## Login com navios em teste
+
+A cópia local Main-Frota9.exe aceita os mesmos argumentos de conexão do cliente. Para ativar a cena em uma compilação nova, crie Data/ClassicHarbor ao lado do executável e copie os arquivos locais da versão clássica para essa pasta, sem subpastas.
+
+- De Data/Object6, use Object31.bmd, TileGround03.OZJ, ship01.OZJ, ship03.OZJ a ship07.OZJ e ship05.OZT a ship07.OZT.
+- De Data/Logo, use sky5.ozj, sky0.OZJ, sky3.OZJ, wave.OZJ, logo.ozj e logo2.ozj.
+
+Para voltar ao cenário anterior, renomeie ClassicHarbor e reinicie. Os recursos ficam fora do Git.
+
+A câmera, a formação dos navios, os rastros, o brilho do logo e as lanternas são aproximações baseadas nos prints da versão 99B. Object31 usa TileGround03 no casco e no mastro. A tripulação usa os modelos de classe do cliente. O painel de diagnóstico detalhado fica oculto no login e o seletor centraliza um grupo único, inclusive sem ClassicHarbor.
+
+Validado em janela de 1024 × 768 até o formulário de autenticação. Ainda falta conferir a transição para personagens, o retorno ao login, vários grupos e 16:9. A fada usa o modelo Helper01.bmd do cliente, com luz e partículas sobre a elfa. O jogador aprovou a cena em jogo. A moldura original do seletor ainda não foi reproduzida.
+
+Para testar a cópia local, execute na raiz do projeto em PowerShell
+
+```powershell
+Set-Location MuMain-099B\out\test-1dca1ec64c46e125
+.\Main-Frota9.exe connect /u127.0.0.2 /p44405
+```

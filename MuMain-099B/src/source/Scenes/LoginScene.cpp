@@ -31,6 +31,276 @@
 #include "UI/NewUI/Dialogs/NewUICommonMessageBox.h"
 #include "Protocol099B/Send099B.h"
 
+#include <cmath>
+#include <filesystem>
+#include "Data/DataHandler/LoadData.h"
+#include "Render/Models/ZzzBMD.h"
+
+namespace
+{
+    namespace Harbor
+    {
+        // ReleaseLogoSceneData owns the temporary login textures.
+        enum Texture { SkyLeft = BITMAP_TEMP + 20, SkyRight, Water, Foam, Halo, Mark };
+        constexpr int ShipModel = MODEL_LOGO;
+        constexpr float Horizon = 240.f;
+        constexpr float HalfWidth = REFERENCE_WIDTH * 0.5f;
+        constexpr float SecondsPerMs = 0.001f;
+        constexpr float CameraFov = 45.f;
+        constexpr float CameraPitch = -90.f;
+        constexpr float CameraHeight = 445.f;
+        constexpr float CameraDistance = 1350.f;
+        constexpr float WavePeriod = 6.f;
+        constexpr float Tau = 6.2831853f;
+        bool active = false;
+
+        bool HasFiles()
+        {
+            const std::filesystem::path folder("Data/ClassicHarbor");
+            constexpr const char* required[] = {
+                "Object31.bmd", "TileGround03.OZJ", "ship01.OZJ", "ship03.OZJ", "ship04.OZJ",
+                "ship05.OZJ", "ship06.OZJ", "ship07.OZJ", "ship05.OZT", "ship06.OZT", "ship07.OZT",
+                "sky5.OZJ", "sky0.OZJ", "sky3.OZJ", "wave.OZJ", "logo2.OZJ", "logo.OZJ"
+            };
+            std::error_code ec;
+            for (const auto* file : required)
+                if (!std::filesystem::is_regular_file(folder / file, ec))
+                    return false;
+            return true;
+        }
+
+        bool Load()
+        {
+            if (!HasFiles()) return false;
+            gLoadData.AccessModel(ShipModel, L"Data\\ClassicHarbor\\", L"Object", 31);
+            if (Models[ShipModel].NumMeshs == 0) return false;
+            gLoadData.OpenTexture(ShipModel, L"ClassicHarbor\\", GL_REPEAT, GL_LINEAR);
+            return LoadBitmap(L"ClassicHarbor\\sky5.jpg", SkyLeft, GL_LINEAR)
+                && LoadBitmap(L"ClassicHarbor\\sky0.jpg", SkyRight, GL_LINEAR)
+                && LoadBitmap(L"ClassicHarbor\\sky3.jpg", Water, GL_LINEAR, GL_REPEAT)
+                && LoadBitmap(L"ClassicHarbor\\wave.jpg", Foam, GL_LINEAR, GL_REPEAT)
+                && LoadBitmap(L"ClassicHarbor\\logo2.jpg", Halo, GL_LINEAR)
+                && LoadBitmap(L"ClassicHarbor\\logo.jpg", Mark, GL_LINEAR);
+        }
+
+        void SetCamera(float t)
+        {
+            constexpr float sway = 14.f, panSpeed = 0.12f;
+            g_Camera.FOV = CameraFov;
+            Vector(CameraPitch, 0.f, 0.f, g_Camera.Angle);
+            Vector(sway * std::sin(t * panSpeed), -CameraDistance, CameraHeight, g_Camera.Position);
+        }
+
+        constexpr float Letterbox = 72.f;
+        constexpr float SeaHeight = Horizon - Letterbox;
+        constexpr int StripHeight = 2;
+
+        void DrawWake(float x, float start, float drift, float t)
+        {
+            constexpr float wakeWidth = 52.f;
+            for (int row = 0; row < SeaHeight - start; row += StripHeight)
+            {
+                const float distance = row / SeaHeight;
+                const float width = wakeWidth * (1.f + distance);
+                const float intensity = 2.55f * (1.f - distance);
+                glColor3f(intensity * 0.65f, intensity * 0.8f, intensity);
+                RenderBitmap(Foam, x + row * drift - width / 2.f, Horizon + start + row,
+                             width, StripHeight, 0.f, distance - t * 0.35f, 1.f, StripHeight / SeaHeight);
+            }
+        }
+
+        void DrawSea(float t)
+        {
+            glColor3f(0.92f, 0.94f, 1.f);
+            for (int row = 0; row < SeaHeight; row += StripHeight)
+            {
+                const float depth = row / SeaHeight;
+                const float span = 1.9f / (depth + 0.35f);
+                const float ripple = std::sin(row * 0.35f + t * 1.6f);
+                RenderBitmap(Water, 0, Horizon + row, REFERENCE_WIDTH, StripHeight,
+                             -span * 0.5f + ripple * 0.004f, -span - t * 0.075f,
+                             span, span * StripHeight / (row + SeaHeight * 0.35f));
+            }
+            EnableAlphaBlend();
+            DrawWake(173.f, 89.f, -0.95f, t);
+            DrawWake(425.f, 115.f, 0.67f, t);
+        }
+
+        void DrawBackdrop(float t)
+        {
+            BeginBitmap();
+            DisableAlphaBlend();
+            DisableDepthTest();
+            DisableDepthMask();
+            glColor3f(1.f, 1.f, 1.f);
+            RenderBitmap(SkyLeft, 0, Letterbox, HalfWidth, SeaHeight);
+            RenderBitmap(SkyRight, HalfWidth, Letterbox, HalfWidth, SeaHeight);
+            DrawSea(t);
+            EndBitmap();
+            glColor3f(1.f, 1.f, 1.f);
+            DisableAlphaBlend();
+            EnableDepthMask();
+            EnableDepthTest();
+        }
+
+        struct Vessel { float x, y, heading, phase; };
+
+        void DrawShip(const Vessel& ship, float t)
+        {
+            constexpr float draft = 82.f, heave = 5.f, roll = 0.75f;
+            // TileGround03 also covers the hull and mast in Object31.
+            const float phase = t * Tau / WavePeriod + ship.phase;
+            BMD& model = Models[ShipModel];
+            model.BodyScale = 1.f;
+            model.LightEnable = false;
+            model.CurrentAction = 0;
+            Vector(0.24f, 0.21f, 0.18f, model.BodyLight);
+            Vector(ship.x, ship.y, -draft + heave * std::sin(phase), model.BodyOrigin);
+            vec3_t angles = {roll * std::cos(phase), 0.f, ship.heading};
+            vec3_t zero = {};
+            OBB_t bounds = {};
+            const float frame = std::fmod(t * 7.f + ship.phase, 29.f);
+            model.Animation(BoneTransform, frame, frame, 0, angles, zero, false, false);
+            model.Transform(BoneTransform, zero, zero, &bounds, true);
+            model.RenderBody(RENDER_TEXTURE);
+        }
+
+        void DrawFigure(BMD& model, const vec3_t position, float size, int blendMesh)
+        {
+            vec3_t zero = {};
+            OBB_t bounds = {};
+            // These meshes are shared with the character selection scene.
+            const auto scale = model.BodyScale;
+            const auto lighting = model.LightEnable;
+            vec3_t origin, light;
+            VectorCopy(model.BodyOrigin, origin);
+            VectorCopy(model.BodyLight, light);
+            model.BodyScale = size;
+            model.LightEnable = false;
+            Vector(0.55f, 0.48f, 0.42f, model.BodyLight);
+            VectorCopy(position, model.BodyOrigin);
+            model.Transform(BoneTransform, zero, zero, &bounds, true);
+            model.RenderBody(RENDER_TEXTURE, 1.f, blendMesh);
+            model.BodyScale = scale;
+            model.LightEnable = lighting;
+            VectorCopy(origin, model.BodyOrigin);
+            VectorCopy(light, model.BodyLight);
+        }
+
+        void DrawCrew(int role, float x, float y, float z, float t)
+        {
+            BMD& player = Models[MODEL_PLAYER];
+            const int idle = role == CLASS_ELF ? PLAYER_STOP_FEMALE : PLAYER_STOP_MALE;
+            if (player.NumActions <= idle || player.Actions[idle].NumAnimationKeys < 2) return;
+            const float frame = std::fmod(t * 4.f, float(player.Actions[idle].NumAnimationKeys - 1));
+            vec3_t angles = {0.f, 0.f, 180.f};
+            vec3_t zero = {};
+            player.Animation(BoneTransform, frame, frame, idle, angles, zero, false, false, nullptr, idle);
+            for (int base : {MODEL_BODY_HELM, MODEL_BODY_ARMOR, MODEL_BODY_PANTS, MODEL_BODY_GLOVES, MODEL_BODY_BOOTS})
+            {
+                BMD& model = Models[base + role];
+                if (!model.NumMeshs) continue;
+                vec3_t position = {x, y, z};
+                DrawFigure(model, position, 0.61f, -1);
+            }
+        }
+
+        constexpr float ElfX = 464.f, ElfY = 1020.f, ElfZ = 274.f;
+
+        void FairyPosition(float t, vec3_t position)
+        {
+            const float orbit = t * Tau / 5.f;
+            Vector(ElfX + 78.f * std::sin(orbit), ElfY + 45.f * std::cos(orbit),
+                   ElfZ + 149.f + 17.f * std::sin(orbit * 2.f) + 5.f * std::sin(t * 5.f), position);
+        }
+
+        void DrawFairy(float t)
+        {
+            BMD& fairy = Models[MODEL_HELPER];
+            if (!fairy.NumMeshs || !fairy.NumActions || !fairy.Actions[0].NumAnimationKeys) return;
+            vec3_t position, zero = {};
+            FairyPosition(t, position);
+            vec3_t angles = {0.f, 0.f, 90.f + t * 72.f};
+            const float frame = std::fmod(t * 18.f, float(fairy.Actions[0].NumAnimationKeys));
+            fairy.Animation(BoneTransform, frame, frame, 0, angles, zero, false, false, nullptr, 0);
+            DrawFigure(fairy, position, 0.72f, 1);
+        }
+
+        void DrawFairyLight(float t)
+        {
+            vec3_t position;
+            FairyPosition(t, position);
+            vec3_t glow = {0.5f, 0.8f, 0.6f};
+            RenderSprite(BITMAP_LIGHT, position, 72.f, 72.f, glow);
+            RenderSprite(BITMAP_LIGHT, position, 19.f, 19.f, glow);
+            // Sample the flight path so the trail length stays independent of FPS.
+            for (int i = 0; i < 26; ++i)
+            {
+                const float age = std::fmod(t * 1.25f + i / 26.f, 1.f);
+                FairyPosition(t - age * 0.8f, position);
+                position[0] += 10.f * std::sin(i * 9.f);
+                position[2] += 9.f * std::cos(i * 7.f) - age * age * 42.f;
+                const float fade = (1.f - age) * (0.75f + 0.25f * std::sin(t * 12.f + i));
+                vec3_t light = {fade, fade, fade * 0.85f};
+                RenderSprite(BITMAP_SPARK, position, 9.f, 9.f, light);
+            }
+        }
+
+        void Draw(float t)
+        {
+            DrawBackdrop(t);
+            constexpr Vessel fleet[] = {
+                {-860.f, 2300.f, 180.f, 1.7f},
+                {492.f, 1530.f, 180.f, 2.8f},
+                {-145.f, -330.f, 180.f, 0.f}
+            };
+            for (const auto& ship : fleet) DrawShip(ship, t);
+            DrawCrew(CLASS_WIZARD, -180.f, -805.f, 240.f, t);
+            DrawCrew(CLASS_KNIGHT, -123.f, -805.f, 240.f, t);
+            DrawCrew(CLASS_ELF, ElfX, ElfY, ElfZ, t);
+            DrawFairy(t);
+            BeginSprite();
+            EnableAlphaBlend();
+            DrawFairyLight(t);
+            for (const Vessel& vessel : {fleet[0], fleet[1]})
+            {
+                const float pulse = 0.9f + 0.1f * std::sin(t * 5.f + vessel.phase);
+                vec3_t warm = {pulse, 0.46f * pulse, 0.15f * pulse};
+                for (float offset : {-132.f, 132.f})
+                {
+                    vec3_t lamp = {vessel.x + offset, vessel.y - 486.f, 354.f};
+                    RenderSprite(BITMAP_LIGHT, lamp, 124.f, 124.f, warm);
+                    RenderSprite(BITMAP_LIGHT, lamp, 28.f, 42.f, warm);
+                }
+            }
+            EndSprite();
+            DisableAlphaBlend();
+        }
+
+        void DrawLogo()
+        {
+            DisableAlphaBlend();
+            glColor3f(0.f, 0.f, 0.f);
+            RenderColor(0, 0, REFERENCE_WIDTH, Letterbox);
+            RenderColor(0, REFERENCE_HEIGHT - Letterbox, REFERENCE_WIDTH, Letterbox);
+            EndRenderColor();
+            constexpr float width = 144.f, height = 84.f, top = 100.f;
+            EnableAlphaBlend();
+            glColor3f(0.56f, 0.28f, 0.06f);
+            RenderBitmap(Halo, HalfWidth - width / 2 - 2.f, top - 2.f, width + 4.f, height + 4.f);
+            // Use the silhouette to darken the background under the metal.
+            EnableAlphaBlendMinus();
+            glColor3f(1.f, 1.f, 1.f);
+            for (int pass = 0; pass < 3; ++pass)
+                RenderBitmap(Halo, HalfWidth - width / 2, top, width, height);
+            EnableAlphaBlend4();
+            RenderBitmap(Mark, HalfWidth - width / 2, top, width, height);
+            DisableAlphaBlend();
+            glColor3f(1.f, 1.f, 1.f);
+        }
+    }
+}
+
 // External declarations
 extern int DeleteGuildIndex;
 extern EGameScene SceneFlag;
@@ -62,7 +332,7 @@ struct LoginCameraState {
     vec3_t currentAngle = {0, 0, 0};
     float currentWalkDelta[6] = {0, 0, 0, 0, 0, 0};
 
-    // Predefined camera animation paths (6 paths × 6 values each)
+    // Predefined camera animation paths (6 paths Ã— 6 values each)
     static constexpr float WALK_PATHS[6][6] = {
         {0.f, -1000.f, 500.f, -80.f, 0.f, 0.f},
         {0.f, -1100.f, 500.f, -80.f, 0.f, 0.f},
@@ -281,6 +551,7 @@ void CreateLogInScene()
     gMapManager.LoadWorld(gMapManager.WorldActive);
 
     OpenLogoSceneData();
+    Harbor::active = Harbor::Load();
 
     CUIMng::Instance().CreateLoginScene();
 
@@ -370,7 +641,7 @@ bool NewRenderLogInScene(HDC hDC)
 {
     if (!InitLogIn) return false;
 
-    FogEnable = true;
+    FogEnable = !Harbor::active;
 
     vec3_t pos;
     VectorCopy(g_Camera.Position, pos);
@@ -381,7 +652,10 @@ bool NewRenderLogInScene(HDC hDC)
 
     MoveMainCamera();
 
-    // Play login music (called every frame — PlayMp3 no-ops if already playing)
+    const float elapsed = static_cast<float>(WorldTime * Harbor::SecondsPerMs);
+    if (Harbor::active) Harbor::SetCamera(elapsed);
+
+    // Play login music (called every frame â€” PlayMp3 no-ops if already playing)
     ::PlayMp3(MUSIC_LOGIN_THEME);
 
     int Width, Height;
@@ -400,7 +674,10 @@ bool NewRenderLogInScene(HDC hDC)
 #endif
     g_Camera.ViewNear = 100.f;  // Push near plane out to preserve z-buffer precision
 
-    BeginOpengl(0, 25, REFERENCE_WIDTH, 430);
+    if (Harbor::active)
+        BeginOpengl(0, 0, REFERENCE_WIDTH, REFERENCE_HEIGHT);
+    else
+        BeginOpengl(0, 25, REFERENCE_WIDTH, 430);
 
     // LoginScene doesn't call CreateFrustrum (DefaultCamera tour mode angles differ from
     // legacy hardcoded values). Instead, TestFrustrum2D is bypassed for LOG_IN_SCENE and
@@ -408,29 +685,38 @@ bool NewRenderLogInScene(HDC hDC)
     // don't restrict the render loop.
     ResetFrustrumBoundsFullTerrain();
 
-    if (!CUIMng::Instance().m_CreditWin.IsShow())
+    if (Harbor::active)
     {
-        RenderTerrain(false);
-        RenderObjects();
-        RenderCharactersClient();
-        RenderMount();
-
-        RenderJoints();
-        RenderEffects();
-        CheckSprites();
-        RenderLeaves();
-        RenderBoids();
-        RenderObjects_AfterCharacter();
-        ThePetProcess().RenderPets();
+        Harbor::Draw(elapsed);
     }
+    else
+    {
+        if (!CUIMng::Instance().m_CreditWin.IsShow())
+        {
+            RenderTerrain(false);
+            RenderObjects();
+            RenderCharactersClient();
+            RenderMount();
 
-    BeginSprite();
-    RenderSprites();
-    RenderParticles();
-    EndSprite();
+            RenderJoints();
+            RenderEffects();
+            CheckSprites();
+            RenderLeaves();
+            RenderBoids();
+            RenderObjects_AfterCharacter();
+            ThePetProcess().RenderPets();
+        }
+
+        BeginSprite();
+        RenderSprites();
+        RenderParticles();
+        EndSprite();
+    }
     BeginBitmap();
 
-    if (CCameraMove::GetInstancePtr()->IsTourMode())
+    if (Harbor::active)
+        Harbor::DrawLogo();
+    else if (CCameraMove::GetInstancePtr()->IsTourMode())
     {
         g_fMULogoAlpha += 0.02f;
         if (g_fMULogoAlpha > 10.0f) g_fMULogoAlpha = 10.0f;
