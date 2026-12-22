@@ -78,7 +78,7 @@ def load_ozt(path: Path) -> Image.Image:
 
 
 def save_ozt(image: Image.Image, path: Path) -> None:
-    """Escribe un OZT: cuatro bytes de encabezado y un TGA de 32 bits."""
+    """Escribe un OZT en el orden inferior que espera el cargador del cliente."""
     image = image.convert("RGBA")
     width, height = image.size
 
@@ -89,10 +89,10 @@ def save_ozt(image: Image.Image, path: Path) -> None:
         width & 0xFF, width >> 8,
         height & 0xFF, height >> 8,
         32,                   # bits per pixel
-        0x28,                 # alfa de 8 bits, primera fila arriba
+        0x08,                 # alfa de 8 bits, origen abajo como el cargador OZT
     ])
 
-    body = image.tobytes("raw", "BGRA")
+    body = image.transpose(Image.FLIP_TOP_BOTTOM).tobytes("raw", "BGRA")
     path.write_bytes(bytes(OZT_HEADER) + header + body)
 
 

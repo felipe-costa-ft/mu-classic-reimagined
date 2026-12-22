@@ -46,7 +46,8 @@ Instale:
 - Visual Studio 2022 ou Build Tools 2022 com **Desktop development with C++**, MSVC x86 e Windows SDK.
 - .NET SDK 10.
 - PostgreSQL 16 para Windows, incluindo as ferramentas de linha de comando (`psql`, `createdb`, `pg_isready`).
-- Python 3.10 ou superior e o launcher `py`, ou `python` no `PATH`.
+- Python 3.10 ou superior com o launcher `py` no `PATH`.
+- Pillow para gerar as prévias e converter as texturas clássicas.
 
 O CMake e o Ninja devem vir com o Visual Studio 2022. O script do projeto baixa SDL 3 e SDL_mixer 3 nas versões compatíveis. O build x86 também precisa de `glew32.dll` 32-bit da distribuição oficial GLEW 2.2.0; os dois DLLs de Vorbis podem ser copiados de `MuClient` quando presentes. Os três DLLs devem ficar em `MuMain-099B/src/bin/`, de onde o CMake os copia ao executável.
 
@@ -129,6 +130,13 @@ Set-Location $repo
 $env:Platform = 'AnyCPU'
 .\scripts\setup-thirdparty.ps1
 Set-Location MuMain-099B
+py -3 -m pip install --user Pillow
+New-Item -ItemType Directory -Force out | Out-Null
+py -3 tools/ui099b/convert_slots.py --previsualizar out/classic-slots.png
+py -3 tools/ui099b/convert_buttons.py --previsualizar out/classic-buttons.png
+# Abra e confira as duas prévias antes de instalar.
+py -3 tools/ui099b/convert_slots.py --instalar
+py -3 tools/ui099b/convert_buttons.py --instalar
 cmake --preset windows-x86 -DBUILD_TESTING=ON
 if ($LASTEXITCODE -ne 0) { throw 'Configuração CMake falhou.' }
 cmake --build --preset windows-x86-debug --parallel 8
