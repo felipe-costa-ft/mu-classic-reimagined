@@ -11,6 +11,7 @@
 # Local dev leftovers at the top level (archives, videos, stray files)
 /*.zip
 /*.rar
+/MuMain-data-*.tar.gz
 # Machine-specific launchers for the private PostgreSQL cluster
 /ServidorLocal.ps1
 /Iniciar-MU.bat

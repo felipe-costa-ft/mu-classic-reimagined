@@ -104,3 +104,11 @@ Main.exe connect /u127.0.0.2 /p44405
 MuError.log registrou `Data\Local\Mix.bmd - File not exist.` O construtor CMixRecipeMgr em [MixMgr.h](../MuMain-099B/src/source/GameLogic/Items/MixMgr.h#L266) abre a tabela, contrariando a observação histórica em [protocol-099b.md](../MuMain-099B/docs/protocol-099b.md#L389).
 
 Comparação de caminhos, ignorando caixa, com src/bin/Data da revisão de referência encontrou 9.724 de 13.160 caminhos ausentes no Data clássico. Não significa que todos sejam obrigatórios. Há diferenças em interface, itens, monstros e tabelas. Próxima prova com conjunto Data compatível e autorizado em diretório de teste separado. Não simular tabelas vazias nem ignorar erros de carga.
+
+## F0.1 · Seleção de servidor validada com o pacote data-1dca1ec64c46e125
+
+O pacote teve o SHA-256 conferido com a publicação do MuMain. A cópia de teste fica em `MuMain-099B/out/test-1dca1ec64c46e125/`. Para repetir, use um diretório separado com Data e fonts desse pacote, Main.exe recompilado, DLLs e config.ini apontando para 127.0.0.2 porta 44405 no modo local. Inicie dentro desse diretório. Não misture as tabelas com o Data clássico. Depois de recompilar, atualize também o executável da cópia de teste.
+
+O pacote inclui ServerList.json e não traz ServerList.bmd. Sem grupos clássicos carregados, o seletor agora exibe grupos numerados segundo os canais que o ConnectServer anuncia. Clique no grupo e escolha o canal. A apresentação personalizada do JSON, incluindo rótulos VIP e PvP, não é interpretada. Com grupos BMD disponíveis, o layout clássico continua sendo usado.
+
+Validação em x86 Debug com 152 testes CTest aprovados. O jogador confirmou seleção e entrada no jogo. A sessão registrou arquivos ausentes de itens, nomes de NPCs, habilidades de monstros, sons e texturas. Verificar inventário, lojas, nomes e combate antes de considerar o pacote plenamente compatível. Não houve validação de desempenho ou widescreen nesta rodada.

@@ -42,11 +42,7 @@ void CServerListManager::LoadServerListScript()
 
     if (fp == NULL)
     {
-        wchar_t szMessage[256];
-        ::mu_swprintf(szMessage, L"Data\\Local\\ServerList.bmd file not found.\r\n");
-        g_ErrorReport.Write(szMessage);
-        ::MessageBox(g_hWnd, szMessage, NULL, MB_OK);
-        ::PostMessage(g_hWnd, WM_DESTROY, 0, 0);
+        g_ErrorReport.Write(L"ServerList.bmd unavailable. Using numbered groups from ConnectServer.\r\n");
         return;
     }
 
@@ -120,12 +116,13 @@ void CServerListManager::InsertServerGroup(int iConnectIndex, int iServerPercent
     }
     else
     {
-        pServerGroup = new CServerGroup;
-
-        if (MakeServerGroup(iConnectIndex / MAX_SERVER_PER_GROUP, pServerGroup) == false)
+        auto group = std::make_unique<CServerGroup>();
+        if (!MakeServerGroup(iConnectIndex / MAX_SERVER_PER_GROUP, group.get()))
             return;
 
-        m_mapServerGroup.insert(type_mapServerGroup::value_type(pServerGroup->m_iSequence, pServerGroup));
+        if (!m_mapServerGroup.emplace(group->m_iSequence, group.get()).second)
+            return;
+        pServerGroup = group.release();
     }
 
     InsertServer(pServerGroup, iConnectIndex, iServerPercent);
@@ -133,8 +130,28 @@ void CServerListManager::InsertServerGroup(int iConnectIndex, int iServerPercent
     m_iterServerGroup = m_mapServerGroup.begin();
 }
 
+namespace
+{
+    void SetNumberedGroup(int index, CServerGroup& group)
+    {
+        group.m_iServerIndex = index;
+        group.m_iSequence = index;
+        group.m_iWidthPos = CServerGroup::SBP_LEFT;
+        group.m_bPvPServer = true;
+        group.m_szDescription[0] = L'\0';
+        swprintf_s(group.m_szName, L"Server %d", index + 1);
+    }
+}
+
 bool CServerListManager::MakeServerGroup(IN int iServerGroupIndex, OUT CServerGroup* pServerGroup)
 {
+    // Some data packs only ship ServerList.json. Keep F4:02 authoritative for availability.
+    if (m_mapServerListScript.empty())
+    {
+        SetNumberedGroup(iServerGroupIndex, *pServerGroup);
+        return true;
+    }
+
     const SServerGroupInfo* pServerGroupInfo = GetServerGroupInfoInScript(iServerGroupIndex);
     if (NULL == pServerGroupInfo)
         return false;
