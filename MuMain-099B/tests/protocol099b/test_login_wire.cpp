@@ -140,6 +140,17 @@ TEST_CASE("Un nombre más largo que el campo se recorta sin desbordar")
     CHECK(packet.Class == 0);
 }
 
+TEST_CASE("Logout preserves the three ESC menu destinations on F1:02")
+{
+    for (uint8_t type = 0; type <= 2; ++type)
+    {
+        const auto packet = Mu099B::BuildLogoutRequest(type);
+        const uint8_t expected[] = {0xC1, 5, 0xF1, 0x02, type};
+        REQUIRE(sizeof(packet) == sizeof(expected));
+        CHECK(std::memcmp(&packet, expected, sizeof(expected)) == 0);
+    }
+}
+
 TEST_CASE("El pedido de lista de personajes no lleva cuerpo")
 {
     const auto header = Mu099B::BuildCharacterListRequest();

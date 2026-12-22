@@ -171,3 +171,9 @@ Com o instalador atualizado, os 18 recursos de seleção de Data/Logo ficam em D
 A floresta, a lua, a grama e as molduras usam as texturas clássicas. A composição é aproximada. Os personagens continuam em 3D e a grama é desenhada em camadas. O botão New Character aparece quando há vaga. Selecione um personagem para exibir OK e Delete. Esc abre o menu. O diálogo de criação e as regras de confirmação de exclusão continuam os do fork.
 
 Para conferir os cliques, selecione um personagem uma vez e use OK. Verifique também Enter, duplo clique, retorno à seleção e alinhamento após trocar a resolução. Para testar criação, abra a janela e cancele sem confirmar mudanças.
+
+## Janela, cursor e menu de ESC
+
+No login e na seleção, o cliente desenha o cursor sobre as opções e os diálogos. Ao sair da tela cheia, recupera o último tamanho de janela da sessão. Se a janela não couber na área útil ao iniciar ou retornar, tenta um tamanho menor. A configuração local foi conferida em 1600 × 900 com Windowed=1.
+
+No mapa, use ESC para trocar de personagem ou sair. O cliente envia F1/02 pela conexão da partida e processa a confirmação mesmo quando o servidor fecha a conexão logo após responder. O teste de protocolo cobre os três destinos. Em jogo, o jogador confirmou a volta à seleção, a reentrada no mapa e a saída. A troca de servidor ainda precisa de teste manual.

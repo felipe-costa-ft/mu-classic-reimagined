@@ -183,18 +183,13 @@ Connection::Connection(const wchar_t* host, int32_t port, bool isEncrypted, void
 
 Connection::~Connection()
 {
-    if (!IsConnected())
-    {
-        return;
-    }
-
     if (_nativeSocket != nullptr)
     {
         _nativeSocket->Close();
         delete _nativeSocket;
         _nativeSocket = nullptr;
     }
-    else if (dotnet_disconnect)
+    else if (IsConnected() && dotnet_disconnect)
     {
         dotnet_disconnect(_handle);
     }
@@ -242,6 +237,12 @@ void Connection::Close()
         return;
     }
 
+    if (_nativeSocket)
+    {
+        _nativeSocket->Close();
+        OnDisconnected();
+        return;
+    }
     if (dotnet_disconnect)
     {
         dotnet_disconnect(this->_handle);
@@ -255,7 +256,7 @@ void Connection::OnDisconnected()
         return;
     }
 
-    connections.erase(this->_handle);
+    if (!_nativeSocket) connections.erase(this->_handle);
     this->_handle = 0;
 }
 
@@ -273,17 +274,16 @@ void Connection::Poll()
     }
 
     std::vector<Mu099B::DecodedPacket> packets;
-    if (!_nativeSocket->Poll(packets))
+    // The final logout acknowledgement and EOF can arrive in the same poll.
+    const bool connected = _nativeSocket->Poll(packets);
+    for (const auto& packet : packets)
+        OnPacketReceived(packet.Data.data(), static_cast<int32_t>(packet.Data.size()));
+
+    if (!connected)
     {
         g_ErrorReport.Write(L"[Connection] se cortó la conexión: %hs",
             _nativeSocket->LastError().c_str());
         OnDisconnected();
-        return;
-    }
-
-    for (const auto& packet : packets)
-    {
-        OnPacketReceived(packet.Data.data(), static_cast<int32_t>(packet.Data.size()));
     }
 }
 

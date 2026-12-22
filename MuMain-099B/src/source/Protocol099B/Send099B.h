@@ -10,6 +10,7 @@
 #include "Wire099B.h"
 
 class Connection;
+enum class LogOutType : uint32_t;
 
 namespace Mu099B
 {
@@ -26,6 +27,8 @@ void SendServerInfoRequest(Connection& connection, BYTE serverCode);
 /// C3:F1:01 -- login. `clientVersion` son 5 bytes y `clientSerial` 16.
 void SendLogin(Connection& connection, const wchar_t* account, const wchar_t* password,
                const BYTE* clientVersion, const BYTE* clientSerial);
+
+void SendLogout(Connection& connection, LogOutType type);
 
 /// C1:F3:00 -- pide la lista de personajes de la cuenta.
 void SendCharacterListRequest(Connection& connection);

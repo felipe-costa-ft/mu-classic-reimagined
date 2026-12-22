@@ -58,6 +58,9 @@ PMSG_CONNECT_ACCOUNT_RECV BuildLoginRequest(const char* account, const char* pas
                                             DWORD tickCount, const BYTE* clientVersion,
                                             const BYTE* clientSerial);
 
+/// C1:F1:02 -- exit (0), character selection (1), or server selection (2).
+PMSG_CLOSE_CLIENT_RECV BuildLogoutRequest(BYTE type);
+
 /// C1:F3:00 -- pide la lista de personajes. No lleva cuerpo.
 PSBMSG_HEAD BuildCharacterListRequest();
 

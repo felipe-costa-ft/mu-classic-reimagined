@@ -66,6 +66,14 @@ void SendLogin(Connection& connection, const wchar_t* account, const wchar_t* pa
                                              GetTickCount(), clientVersion, clientSerial));
 }
 
+void SendLogout(Connection& connection, LogOutType type)
+{
+    if (connection.UsesNativeTransport())
+        SendPacket(connection, BuildLogoutRequest(static_cast<BYTE>(type)));
+    else
+        connection.ToGameServer()->SendLogOut(type);
+}
+
 void SendCharacterListRequest(Connection& connection)
 {
     SendPacket(connection, BuildCharacterListRequest());

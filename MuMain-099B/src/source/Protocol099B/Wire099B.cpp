@@ -124,6 +124,14 @@ PMSG_CONNECT_ACCOUNT_RECV BuildLoginRequest(const char* account, const char* pas
     return packet;
 }
 
+PMSG_CLOSE_CLIENT_RECV BuildLogoutRequest(BYTE type)
+{
+    PMSG_CLOSE_CLIENT_RECV packet{};
+    SetHeader(packet.header, PMSG_CLOSE_CLIENT_RECV::kHead, PMSG_CLOSE_CLIENT_RECV::kSub, sizeof(packet));
+    packet.type = type;
+    return packet;
+}
+
 PSBMSG_HEAD BuildCharacterListRequest()
 {
     PSBMSG_HEAD header{};

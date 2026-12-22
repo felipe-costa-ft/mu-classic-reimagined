@@ -1308,6 +1308,7 @@ MSG MainLoop()
         }
 
         Network::IncomingPacketQueue::Instance().DrainTo(ProcessPacketCallback);
+        if (Destroy) break; // Acknowledged exit must not trigger auto-reconnect.
 
         // Run a pending reconnect teardown between frames (self-guards on its
         // pending flag). Replaces the old WM_START_RECONNECT round-trip.
