@@ -113,6 +113,23 @@ O pacote inclui ServerList.json e não traz ServerList.bmd. Sem grupos clássico
 
 Validação em x86 Debug com 152 testes CTest aprovados. O jogador confirmou seleção e entrada no jogo. A sessão registrou arquivos ausentes de itens, nomes de NPCs, habilidades de monstros, sons e texturas. Verificar inventário, lojas, nomes e combate antes de considerar o pacote plenamente compatível. Não houve validação de desempenho ou widescreen nesta rodada.
 
+## Instalador dos recursos 099B
+
+O instalador ativa a HUD com dragões e o login com navios em uma única execução. Ele exige uma instalação 0.99B autorizada como origem e o cliente recompilado com o pacote Data compatível como destino. O script não baixa arquivos, não compila o cliente e não instala o pacote Data base. Copiar o Data inteiro do 0.99B sobre o do fork pode impedir a inicialização.
+
+Feche o jogo e abra o PowerShell na raiz do projeto. Ajuste os caminhos abaixo. Se você roda o jogo a partir de uma cópia de teste, indique essa pasta como destino. Os dois parâmetros também aceitam a própria pasta Data.
+
+```powershell
+$origem = '.\MuClient'
+$destino = '.\MuMain-099B\out\build\windows-x86\src\Debug'
+.\scripts\install-classic-assets.ps1 -Source $origem -Target $destino -WhatIf
+.\scripts\install-classic-assets.ps1 -Source $origem -Target $destino
+```
+
+A primeira chamada simula a instalação. A segunda confere os hashes SHA-256 de [25 arquivos](../scripts/classic-assets.csv), copia apenas os ausentes e verifica as cópias. Arquivos de outras distribuições podem ter os mesmos nomes e conteúdo diferente. Se faltar um recurso, a versão divergir ou houver conflito no destino, o script lista os problemas antes de copiar. Confira a origem e guarde os arquivos conflitantes em outra pasta antes de repetir. Se uma cópia for interrompida, execute novamente para completar os arquivos ausentes.
+
+Abra o executável do destino. Confira os três navios e a fada no login e as cabeças de dragão na barra após entrar no jogo. As seções abaixo descrevem a alternativa manual e como desativar cada restauração.
+
 ## F0.1 · Barra inferior clássica opcional
 
 Com o jogo fechado, crie `Data/Interface/Classic099/` ao lado das demais pastas da interface do cliente compilado. Copie os oito arquivos abaixo de uma instalação 0.99B autorizada. Mantenha os nomes e não substitua as texturas modernas. O script install_bar.py usa outro método e não é necessário.
